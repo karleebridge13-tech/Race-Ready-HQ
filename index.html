@@ -134,6 +134,8 @@ textarea.f{min-height:88px;resize:vertical}
 .thumbs img{width:110px;height:110px;object-fit:cover;border-radius:10px;display:block}
 .thumbs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:16px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px}
 .upl{display:inline-flex;align-items:center;gap:8px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.45;min-height:280px;white-space:pre}
+.review{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
 .status{font-size:13px;color:var(--mut)}
 .heads{background:var(--soft);border-left:5px solid var(--lead);border-radius:10px;padding:12px 14px;margin:0 0 16px}
 .heads strong{display:block;color:var(--lead)}
@@ -410,6 +412,98 @@ B:{d:{Mon:'meatballs',Tue:'L',Wed:'butterchicken',Thu:'L',Fri:'tacos',Sat:'steak
 C:{d:{Mon:'cottagepie',Tue:'L',Wed:'porkroast',Thu:'L',Fri:'carbonara',Sat:'steakpear',Sun:'friedrice'},lp:'noodlesalad'},
 D:{d:{Mon:'tacobowls',Tue:'L',Wed:'stroganoff',Thu:'L',Fri:'stirfry',Sat:'burgers',Sun:'roastchicken'},lp:'steaksalad'}};
 
+/* ---------- uploads: read a training plan or recipe from a photo, screenshot, PDF or text ---------- */
+let SAMPLE=null,PLREV=null,PLMSG='';
+const loadJS=(()=>{const seen={};return u=>seen[u]=seen[u]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete seen[u];no(new Error('Could not load a helper. Check your internet connection.'))};document.head.appendChild(s)})})();
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function pdfDoc(file){await loadJS(PDFJS+'pdf.min.js');const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return L.getDocument({data:await file.arrayBuffer()}).promise}
+async function pdfText(doc){let out='';for(let p=1;p<=Math.min(doc.numPages,30);p++){const tc=await (await doc.getPage(p)).getTextContent();for(const it of tc.items){out+=it.str;if(it.hasEOL)out+='\n'}out+='\n'}return out}
+async function pdfImages(doc,max=6){const out=[];for(let p=1;p<=Math.min(doc.numPages,max);p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;out.push(await new Promise(r=>c.toBlob(r,'image/png')))}return out}
+let OCRW=null;
+async function ocr(blobs,st){await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+ if(!OCRW)OCRW=await window.Tesseract.createWorker('eng',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'});
+ let out='';for(let i=0;i<blobs.length;i++){if(st)st(`Reading picture ${i+1} of ${blobs.length}… (the first one takes a little longer)`);const r=await OCRW.recognize(blobs[i]);out+=r.data.text+'\n'}return out}
+// Turns files into text and pictures. Text files and PDFs with text give text; photos and scanned PDFs give pictures.
+async function gather(files,pasted,st){let text=pasted||'';const imgs=[];
+ for(const f of files){if(/^image\//.test(f.type))imgs.push(f);
+  else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){st('Opening the PDF…');const d=await pdfDoc(f);const t=await pdfText(d);if(t.replace(/\s/g,'').length>40)text+='\n'+t;else imgs.push(...await pdfImages(d))}
+  else if(/^text\//.test(f.type)||/\.(txt|md|csv)$/i.test(f.name))text+='\n'+await f.text();
+  else throw new Error(`${f.name} isn't a type I can read. Use a photo, screenshot, PDF or text file, or paste the text.`)}
+ return {text:text.trim(),imgs}}
+async function claudeOK(){if(!SAMPLE)return false;try{const l=await SAMPLE.limits();return {img:!!(l&&l.images)}}catch(e){return false}}
+
+/* ----- training plans ----- */
+const DAYRX=/^(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b\.?\s*[:\-–—|·.)]*\s*(.*)$/i;
+const DAYN={mon:0,tue:1,tues:1,wed:2,weds:2,thu:3,thur:3,thurs:3,fri:4,sat:5,sun:6};
+function toPart(line){let [ex,dt]=line.includes(' | ')?line.split(' | '):[line,''];
+ if(!dt){const m=ex.match(/^(.*?[a-z)])\s+((?:\d|@|\(|x\s*\d|×).*)$/i);if(m){ex=m[1];dt=m[2]}}
+ ex=ex.replace(/[:\-–—]\s*$/,'').trim().slice(0,80);
+ return [/\b(run|jog)|km\b/i.test(ex+' '+dt)?'Run':/\b(ski|row|sled|burpee|farmers?|lunge|wall ?ball)/i.test(ex)?'Station':'Exercise',ex,(dt||'').trim().slice(0,80)]}
+function textToPlan(text){let name='',weeks=[],wk=null,day=null;
+ const newWeek=ph=>{wk={ph:(ph||'').slice(0,40),d:DAYS.map(()=>null)};weeks.push(wk);day=null};
+ for(let raw of String(text).split(/\r?\n/)){let l=raw.replace(/\s+/g,' ').trim();if(!l)continue;
+  let m;
+  if((m=l.match(/^plan\s*:\s*(.*)$/i))){name=m[1].slice(0,60);continue}
+  if((m=l.match(/^(?:week|wk)\.?\s*(\d+)\b\s*[:\-–—|·.)]*\s*(.*)$/i))){newWeek(m[2]);continue}
+  let di=-1,rest='';
+  if((m=l.match(DAYRX))){di=DAYN[m[1].toLowerCase()];rest=m[2]}
+  else if((m=l.match(/^day\s*([1-7])\b\s*[:\-–—|·.)]*\s*(.*)$/i))){di=+m[1]-1;rest=m[2]}
+  if(di>=0){if(!wk||wk.d[di])newWeek(wk&&wk.d[di]?'':(wk?wk.ph:''));const [t,s]=rest.split(' | ');day=wk.d[di]=[(t||'').trim().slice(0,80),(s||'').trim().slice(0,140),[]];continue}
+  if(!day){if(!wk&&!name&&l.length<60)name=l.replace(/^#+\s*/,'');continue}
+  l=l.replace(/^(?:[-•*·▪◦●–]|\d+[.)])\s*/,'');if(!l)continue;
+  if(day[2].length<25)day[2].push(toPart(l))}
+ weeks=weeks.filter(w=>w.d.some(Boolean));
+ for(const w of weeks)w.d=w.d.map(x=>{if(!x)return ['Rest','',[]];let [t,s,p]=x;
+  if(!t&&p.length){t=p[0][1];p=p}if(/^(rest|off|day off|recovery)\b/i.test(t)||(!t&&!p.length)){return ['Rest',s||p.map(q=>q[1]).join(', ').slice(0,140),[]]}
+  if(!s)s=p.map(q=>q[1]+(q[2]?' '+q[2]:'')).join(', ').slice(0,140);return [t,s,p]});
+ return weeks.length?{n:name,w:weeks.slice(0,52)}:null}
+function planToText(p){let o=p.n?`Plan: ${p.n}\n`:'';p.w.forEach((w,i)=>{o+=`\nWeek ${i+1}${w.ph?': '+w.ph:''}\n`;w.d.forEach((x,j)=>{o+=`${DAYS[j]}: ${x[0]}${x[1]&&!x[2].length?' | '+x[1]:''}\n`;for(const q of x[2])o+=`- ${q[1]}${q[2]?' | '+q[2]:''}\n`})});return o.trim()}
+const PLANFMT=`Plan: <name of the plan>
+Week 1: <phase or focus, e.g. Base>
+Mon: <session title>
+- <exercise> | <sets, reps, distance, time or load>
+- <exercise> | <detail>
+Tue: Rest
+...one line per day Mon to Sun, then Week 2 and so on.`;
+async function readPlan(files,pasted,st){const g=await gather(files,pasted,st),c=await claudeOK();
+ if(!g.text&&!g.imgs.length)throw new Error('Add a file or paste your plan first.');
+ if(c&&(g.text||c.img)){st('Claude is reading your plan… this can take up to a minute.');
+  const prompt=`You are converting a workout training plan into a fixed plain-text format for an app. Keep every week, day and exercise in the plan, in order. Write the days as Mon, Tue, Wed, Thu, Fri, Sat, Sun. If the plan numbers its days (Day 1, Day 2), map Day 1 to Mon and so on. Days with no session are "Rest". If the plan gives one week to repeat, write it once. Put sets, reps, distances, times, loads and rest after " | ". Do not add anything that isn't in the plan. Reply with only the plan, in exactly this format:\n\n${PLANFMT}\n\n${g.text?'The plan:\n'+g.text.slice(0,60000):'The plan is in the attached picture(s).'}`;
+  const r=await SAMPLE(prompt,{images:c.img?g.imgs.slice(0,10):undefined,modelTier:'default'});
+  return {text:(r.text||'').replace(/^```\w*\n?|```$/g,'').trim(),cut:r.truncated}}
+ let t=g.text;if(g.imgs.length)t+='\n'+await ocr(g.imgs,st);
+ const p=textToPlan(t);return {text:p?planToText(p):t.trim(),raw:!p}}
+
+/* ----- recipes ----- */
+const UNITS={g:'g',gm:'g',gram:'g',grams:'g',kg:'kg',kilo:'kg',kilos:'kg',ml:'ml',l:'l',lt:'l',litre:'l',litres:'l',liter:'l',liters:'l',cup:'cup',cups:'cup',tbsp:'tbsp',tbs:'tbsp',tablespoon:'tbsp',tablespoons:'tbsp',tsp:'tsp',teaspoon:'tsp',teaspoons:'tsp',can:'can',cans:'can',tin:'can',tins:'can',sachet:'sachet',sachets:'sachet',jar:'jar',jars:'jar',bunch:'bunch',bunches:'bunch',head:'head',heads:'head',clove:'cloves',cloves:'cloves',packet:'packet',packets:'packet',pack:'packet',pkt:'packet'};
+const FRAC={'½':.5,'¼':.25,'¾':.75,'⅓':.33,'⅔':.67,'⅛':.125};
+const CATW=[['M',/chicken|beef|pork|lamb|mince|steak|bacon|ham|sausage|salmon|fish|prawn|tuna|turkey|chorizo|thigh|breast/i],['D',/milk|cheese|yoghurt|yogurt|cream|butter|egg|feta|parmesan|mozzarella|haloumi|halloumi/i],['V',/onion|garlic|tomato|potato|carrot|capsicum|pepper(?! ?corn)|zucchini|broccoli|spinach|lettuce|cucumber|avocado|lemon|lime|apple|banana|berr|mushroom|corn|bean(?!s? ?(tin|can))|pea|kale|cabbage|herb|coriander|parsley|basil|mint|ginger|chilli|celery|pumpkin|sweet potato|leek|shallot|spring onion|asparagus|cauliflower|rocket|salad|fruit/i],['P',/oil|salt|pepper|flour|sugar|sauce|stock|spice|seasoning|paprika|cumin|vinegar|honey|rice|pasta|noodle|oat|quinoa|panko|breadcrumb|mingle|soy|tin|can|paste/i]];
+const catOf=n=>(CATW.find(([,rx])=>rx.test(n))||['O'])[0];
+function toIng(l){l=l.replace(/^(?:[-•*·▪◦●–]|\d+[.)]\s)\s*/,'').trim();let q=1,u='',m;
+ if((m=l.match(/^(\d+)\s+(\d+)\/(\d+)\s*/))){q=+m[1]+m[2]/m[3];l=l.slice(m[0].length)}
+ else if((m=l.match(/^(\d+)\/(\d+)\s*/))){q=m[1]/m[2];l=l.slice(m[0].length)}
+ else if((m=l.match(/^(\d+(?:[.,]\d+)?)\s*([½¼¾⅓⅔⅛])?\s*/))&&m[0].trim()){q=parseFloat(m[1].replace(',','.'))+(FRAC[m[2]]||0);l=l.slice(m[0].length)}
+ else if((m=l.match(/^([½¼¾⅓⅔⅛])\s*/))){q=FRAC[m[1]];l=l.slice(m[0].length)}
+ if((m=l.match(/^([a-z]+)\.?\s+/i))&&UNITS[m[1].toLowerCase()]){u=UNITS[m[1].toLowerCase()];l=l.slice(m[0].length)}
+ l=l.replace(/^of\s+/i,'').trim();return {q:Math.round(q*100)/100,u,n:l.slice(0,60),c:catOf(l)}}
+function textToRecipe(text){const lines=String(text).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+ let n='',s=4,mode='',ing=[],steps=[];
+ for(const l of lines){let m;
+  if((m=l.match(/\bserves?\s*:?\s*(\d+)/i)||l.match(/(\d+)\s*(?:serves|servings|portions)\b/i)||l.match(/\b(?:servings|portions)\s*:?\s*(\d+)/i))){s=+m[1];if(l.length<30)continue}
+  if(/^ingredients?\b/i.test(l)){mode='i';continue}
+  if(/^(method|directions|instructions|steps|preparation|how to make)\b/i.test(l)){mode='m';continue}
+  if(/^(prep|cook|total)\s*time|^nutrition|^notes?\s*:?$/i.test(l))continue;
+  if(!n&&!mode){n=l.slice(0,80);continue}
+  if(mode==='i'||(!mode&&/^([-•*]\s*)?(\d|[½¼¾⅓⅔⅛])/.test(l)&&l.length<70))ing.push(toIng(l));
+  else if(mode==='m'||l.length>=40)steps.push(l.replace(/^(?:step\s*)?\d+[.):]?\s*/i,''))}
+ return {n,k:'dinner',s:Math.max(1,Math.min(20,s)),t:'',i:ing.filter(g=>g.n).slice(0,40),m:steps.slice(0,20)}}
+async function readRecipe(files,pasted,st){const g=await gather(files,pasted,st),c=await claudeOK();
+ if(!g.text&&!g.imgs.length)throw new Error('Add a photo, file or the recipe text first.');
+ if(c&&(g.text||c.img)){st('Claude is reading your recipe…');
+  const v=await SAMPLE.json(`Read this recipe and return only JSON in this shape: {"n": recipe name, "k": "dinner" or "lunch", "s": number of serves (default 4), "t": a short tag like "Chicken · quick", "i": [{"q": number, "u": one of ${JSON.stringify(['g','kg','ml','l','cup','tbsp','tsp','','can','sachet','jar','bunch','head','cloves','packet'])} ("" means each), "n": ingredient name, "c": shopping category, one of "M" meat or fish, "V" fruit and veg, "D" dairy and eggs, "P" pantry staples, "O" other}], "m": [method steps, one short step each]}. Convert fractions to decimals. Keep only what the recipe says.\n\n${g.text?'The recipe:\n'+g.text.slice(0,30000):'The recipe is in the attached picture(s).'}`,{images:c.img?g.imgs.slice(0,6):undefined});
+  if(v&&typeof v==='object')return {n:String(v.n||'').slice(0,80),k:v.k==='lunch'?'lunch':'dinner',s:Math.max(1,Math.min(20,+v.s||4)),t:String(v.t||'').slice(0,40),i:(Array.isArray(v.i)?v.i:[]).slice(0,40).map(x=>({q:+x.q||1,u:UNITS[String(x.u||'').toLowerCase()]||(['','can','sachet','jar','bunch','head','cloves','packet','g','kg','ml','l','cup','tbsp','tsp'].includes(x.u)?x.u:''),n:String(x.n||'').slice(0,60),c:['M','V','D','O','P'].includes(x.c)?x.c:catOf(String(x.n||''))})).filter(x=>x.n),m:(Array.isArray(v.m)?v.m:[]).map(x=>String(x).slice(0,300)).slice(0,20)}}
+ let t=g.text;if(g.imgs.length)t+='\n'+await ocr(g.imgs,st);return textToRecipe(t)}
+
 const LITE=!!window.__LITE,GH=!!window.__GH,MASTER='https://claude.ai/artifact/EixVtoz996wyEgkYJnAG5x',LITEURL=window.__LITEURL||'';
 {
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -505,7 +599,16 @@ function phase(){const w=WEEKS[cur];$('phase').innerHTML=`<b>${w.w==='Race'?'Rac
 /* ---------- overview ---------- */
 let START,END;
 const mon=ds=>{const [y,m,d]=ds.split('-').map(Number),dt=new Date(y,m-1,d);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));return ymd(dt)};
-function applyStart(){const s0=mon(SET.start||DEFSET.start);WEEKS.forEach((w,i)=>{w.start=addD(s0,7*i);const a=dateOf(i,0),b=dateOf(i,w.w==='Race'?6:5),mo=x=>x.toLocaleString('en-AU',{month:'short'});w.d=a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${mo(b)}`:`${a.getDate()} ${mo(a)}–${b.getDate()} ${mo(b)}`});
+const DEFP={W:WEEKS.map(o=>Object.assign({},o)),TR:TR.slice(),TD:TD.slice()};
+let PLC={k:null,v:null};
+function myPlan(){const p=SET.plan;if(!p||!p.t)return null;const key=p.t+'|'+(p.r||1);if(PLC.k!==key){let v=textToPlan(p.t);if(v&&v.w.length===1&&(+p.r||1)>1){const one=v.w[0];v.w=Array.from({length:Math.min(52,+p.r)},()=>({ph:one.ph,d:one.d}))}PLC={k:key,v}}return PLC.v}
+function defaultPlanText(){return planToText({n:'HYROX 12-week plan',w:DEFP.W.map((w,i)=>({ph:w.ph,d:DAYS.map((d,j)=>{const t=DEFP.TR[i][j],p=DEFP.TD[i][d]||[];return [t[0],t[1],p.map(q=>[q[0],(q[0]&&!/^(Exercise|Run|Station|Session)$/.test(q[0])?q[0]+': ':'')+q[1],q[2]])]})}))})}
+function applyPlan(){const p=myPlan();WEEKS.length=0;TR.length=0;TD.length=0;
+ if(p){p.w.forEach((wk,i)=>{WEEKS.push({w:String(i+1),k:'c'+(i+1),d:'',ph:wk.ph||p.n||'My plan',m:'ABCD'[i%4],c:'Standard plate; add an extra fist of carbs on your hardest training days',start:''});
+  TR.push(wk.d.map(x=>[x[0],x[1]||'']));const o={};DAYS.forEach((d,j)=>{const x=wk.d[j];if(/^(Rest|Recovery)/.test(x[0]))return;o[d]=x[2].length?x[2]:[['Session',x[0],x[1]||'']]});TD.push(o)})}
+ else{DEFP.W.forEach(o=>WEEKS.push(Object.assign({},o)));DEFP.TR.forEach(x=>TR.push(x));DEFP.TD.forEach(x=>TD.push(x))}
+ if(cur>=WEEKS.length)cur=WEEKS.length-1}
+function applyStart(){applyPlan();const s0=mon(SET.start||DEFSET.start);WEEKS.forEach((w,i)=>{w.start=addD(s0,7*i);const a=dateOf(i,0),b=dateOf(i,w.w==='Race'?6:5),mo=x=>x.toLocaleString('en-AU',{month:'short'});w.d=a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${mo(b)}`:`${a.getDate()} ${mo(a)}–${b.getDate()} ${mo(b)}`});
  START=WEEKS[0].start;END=ymd(dateOf(WEEKS.length-1,6));const e=dateOf(WEEKS.length-1,6);
  $('dates').textContent=`Train hard. Eat well. Show up race ready. · ${short(dateOf(0,0))} to ${short(e)} ${e.getFullYear()}`}
 applyStart();
@@ -557,10 +660,10 @@ function mealplan(){const w=WEEKS[cur],p=planOf(cur),lb=+SET.lb||0;
 /* ---------- recipe library ---------- */
 let rq='',rk='all',ROWS=[{q:'',u:'g',n:'',c:'M'}];
 function recipesTab(){
- $('v-recipes').innerHTML=`<h2>Recipe library</h2><p class="lead">Everyone using this app shares one library. Add your favourites and they appear in everyone's Meal plan.</p>
+ $('v-recipes').innerHTML=`<h2>Recipe library</h2><p class="lead">${GH?'Add your favourites and they appear in your Meal plan. They’re saved on this phone.':'Everyone using this app shares one library. Add your favourites and they appear in everyone’s Meal plan.'}</p>
  <div class="bar"><input class="f" id="rsearch" type="search" placeholder="Search recipes" aria-label="Search recipes" value="${esc(rq)}" style="flex:1 1 220px"><select class="f" id="rkind" aria-label="Filter" style="flex:0 1 180px"><option value="all">All recipes</option><option value="dinner"${rk==='dinner'?' selected':''}>Dinners</option><option value="lunch"${rk==='lunch'?' selected':''}>Lunch prep</option></select></div>
  <div id="rlist"></div>
- ${LITE&&!GH?`<div class="panel" style="margin-top:18px"><strong>Want to add your own recipes?</strong> Adding recipes and meal photos happens in the <a href="${MASTER}">full Race Ready HQ</a> (Claude sign-in needed). New recipes appear here in the next update.</div>`:`<details class="meal" id="addbox" style="margin-top:18px"><summary><span class="mname">+ Add a recipe</span></summary><div class="body" id="rform"></div></details>`}`;
+ ${LITE&&!GH?`<div class="panel" style="margin-top:18px"><strong>Want to add your own recipes?</strong> Adding recipes and meal photos happens in the <a href="${MASTER}">full Race Ready HQ</a> (Claude sign-in needed). New recipes appear here in the next update.</div>`:`${recUpPanel()}<details class="meal" id="addbox" style="margin-top:12px"><summary><span class="mname">+ Add a recipe</span></summary><div class="body" id="rform"></div></details>`}`;
  rlist();if(!LITE||GH)rform()}
 const ropen=new Set();
 function rlist(){const q=rq.toLowerCase();const list=allR().filter(r=>(rk==='all'||r.k===rk)&&(!q||(r.n+' '+(r.t||'')+' '+r.i.map(g=>g.n).join(' ')).toLowerCase().includes(q)));
@@ -609,7 +712,7 @@ function shop(){const w=WEEKS[cur],ticks=getTk(w.w),by=shopList();
 function count(){const all=document.querySelectorAll('#v-shop input[type=checkbox]'),done=[...all].filter(x=>x.checked).length;$('pbar').style.width=(all.length?done/all.length*100:0)+'%';$('pcount').textContent=done+' of '+all.length+' ticked'}
 
 /* ---------- training log ---------- */
-const logKey=(i,wi=cur)=>'w'+WEEKS[wi].w+'-'+DAYS[i];
+const logKey=(i,wi=cur)=>'w'+(WEEKS[wi].k||WEEKS[wi].w)+'-'+DAYS[i];
 const rec=k=>LOGS[k]||(LOGS[k]={k,res:{},done:false,alt:'',notes:'',photos:[]});
 const FEELS=[['😫','Very hard'],['😓','Tough'],['🙂','OK'],['😄','Good'],['🔥','Strong']];
 const hasLog=r=>r&&(r.done||r.feel||r.alt||r.notes||(r.photos&&r.photos.length)||Object.values(r.res||{}).some(v=>v));
@@ -627,7 +730,7 @@ function train(){const items=DAYS.map((d,i)=>{const dt=dateOf(cur,i),t=TR[cur][i
   return `<details class="meal" data-dk="${k}"${op?' open':''}><summary><span class="day">${esc(it.day)}<small>${esc(it.date)}</small></span><span>${chip(it.n)}<span class="mname">${esc(it.title)}</span>${r&&r.feel?`<span class="fsum" title="${esc((FEELS.find(f=>f[0]===r.feel)||[])[1]||'')}">${r.feel}</span>`:''}${hasLog(r)?'<span class="done">Logged</span>':''}<br><span class="mnote">${esc(it.sub)}</span></span></summary><div class="body log">${it.n?`<div class="dnote"><strong>${esc(it.n[1])}.</strong> ${esc(it.n[2])}</div>`:''}
   ${it.away?`<div class="modes"><p style="margin:0 0 8px"><strong>It's holiday time! 🌴</strong> Do you want to stick to the plan, or do an easier, away-from-the-gym version?</p><div class="modebtns" role="radiogroup" aria-label="Workout choice">${[['plan','Stick to the plan'],[easyFor(it.plan),'Easier, no-gym version']].map(([v,l])=>`<button type="button" class="mb big${(it.mode||'plan')===v?' on':''}" data-mode="${v}" data-k="${k}" role="radio" aria-checked="${(it.mode||'plan')===v}">${esc(l)}</button>`).join('')}</div>
   <p class="fine" style="margin:8px 0 0">Other options: ${[['gym','Hotel gym'],['rest','Rest'],['run','Run'],['bw','Bodyweight']].filter(([v])=>v!==easyFor(it.plan)).map(([v,l])=>`<button type="button" class="linkb${it.mode===v?' on':''}" data-mode="${v}" data-k="${k}">${esc(l)}</button>`).join(' · ')}</p>${it.mode&&it.mode!=='plan'?`<p class="fine" style="margin:6px 0 0">Planned session: ${esc(it.plan)}</p>`:''}</div>`:''}
-  ${it.parts?`<div class="parts">${it.parts.map((p,i)=>`<div class="part"><div><b>${esc(p[1])}</b><small>${esc(p[0])} · ${esc(p[2])}</small></div><input class="f" data-k="${k}" data-p="${it.pre+i}" value="${esc((r&&r.res&&r.res[it.pre+i])||'')}" placeholder="${/^(Run|Rep|Round|Set \d|Warm)/.test(p[0])?'Time · pace (e.g. 4:52, 5:05/km)':/^Station/.test(p[0])?'Time (e.g. 3:40)':/^Total/.test(p[0])?'Total time':'Weight, time or reps'}" aria-label="Result for ${esc(p[0])}: ${esc(p[1])}"></div>`).join('')}</div><label class="chk"><input type="checkbox" data-k="${k}" data-f="done"${r&&r.done?' checked':''}> Session completed</label>`:'<p class="fine">Rest day. Log anything you did below.</p>'}
+  ${it.parts?`<div class="parts">${it.parts.map((p,i)=>`<div class="part"><div><b>${esc(p[1])}</b><small>${esc(p[0])}${p[2]?' · '+esc(p[2]):''}</small></div><input class="f" data-k="${k}" data-p="${it.pre+i}" value="${esc((r&&r.res&&r.res[it.pre+i])||'')}" placeholder="${/^(Run|Rep|Round|Set \d|Warm)/.test(p[0])?'Time · pace (e.g. 4:52, 5:05/km)':/^Station/.test(p[0])?'Time (e.g. 3:40)':/^Total/.test(p[0])?'Total time':'Weight, time or reps'}" aria-label="Result for ${esc(p[0])}: ${esc(p[1])}"></div>`).join('')}</div><label class="chk"><input type="checkbox" data-k="${k}" data-f="done"${r&&r.done?' checked':''}> Session completed</label>`:'<p class="fine">Rest day. Log anything you did below.</p>'}
   <h3>Did a different workout?</h3><textarea class="f" data-k="${k}" data-f="alt" placeholder="What you did instead, e.g. 5 km run 27:40, or a different class">${esc((r&&r.alt)||'')}</textarea>
   <h3>How did it feel?</h3><div class="feel" role="radiogroup" aria-label="How did it feel" id="fe-${k}">${feelBtns(k)}</div>
   <h3>Notes</h3><textarea class="f" data-k="${k}" data-f="notes" placeholder="Anything to remember: RPE, sleep, niggles, what to change next time">${esc((r&&r.notes)||'')}</textarea>
@@ -675,7 +778,8 @@ function settings(){
  <label>Adults<input class="f" type="number" min="0" max="10" id="s-a" value="${+SET.a}"></label><label>Kids<input class="f" type="number" min="0" max="10" id="s-kd" value="${+SET.kd}"></label>
  <label>Spare lunch serves per dinner<input class="f" type="number" min="0" max="4" id="s-sp" value="${+SET.sp}"></label><label>Lunch prep bowls per week<input class="f" type="number" min="0" max="7" id="s-lb" value="${+SET.lb}"></label></div>
  <p class="fine">Kids count as half a serve. Recipe amounts and shopping lists scale to these numbers.</p></div>
- <div class="panel"><h3 style="margin:0 0 8px">My 12-week plan dates 📅</h3><p class="fine" style="margin-top:0">Week 1 currently starts <strong>${esc(nice(START))}</strong> and race week ends ${esc(nice(END))}. Change it if your block runs on different dates, or if you're joining part-way through.</p>
+ ${planPanel()}
+ <div class="panel"><h3 style="margin:0 0 8px">My plan dates 📅</h3><p class="fine" style="margin-top:0">Week 1 currently starts <strong>${esc(nice(START))}</strong> and your plan ends ${esc(nice(END))}. Change it if your block runs on different dates, or if you're joining part-way through.</p>
  <form id="startform" class="two"><label>Starting at week<select class="f" name="w">${WEEKS.map((w,i)=>`<option value="${i}">${w.w==='Race'?'Race week':'Week '+w.w}</option>`).join('')}</select></label><label>On (that week's Monday)<input class="f" type="date" name="d" required></label><button class="btn" type="submit">Set my dates</button></form>
  <p class="fine">Example: starting at week 3 on Mon 18 Jan sets week 1 to Mon 4 Jan. Your logs, meal plans and shopping stay with their week numbers.</p></div>
  <div class="panel"><h3 style="margin:0 0 8px">My HYROX races 🏁</h3><p class="fine" style="margin-top:0">Add every race you've entered. The next one counts down on How am I tracking, and carb-load reminders appear the two days before.</p>
@@ -775,7 +879,7 @@ render();
 try{const act=document.querySelector('#weeks [aria-pressed=true]');act&&act.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}
 (async()=>{let prefill='';if(LITE)SHARED=(window.__SHARED||[]).filter(r=>r&&r.id&&Array.isArray(r.i));if(GH){try{const mr=JSON.parse(localStorage.getItem('mp-myrec')||'[]');if(Array.isArray(mr))mr.forEach(r=>{if(r&&r.id&&Array.isArray(r.i)&&!SHARED.some(x=>x.id===r.id))SHARED.push(r)})}catch(e){}}
  if(!LITE&&typeof claude!=='undefined'&&claude.use){try{
-  const [db,user,assets]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets')]);USER=user;AS=assets||null;
+  const [db,user,assets,smp]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets'),claude.use('sample').catch(()=>null)]);USER=user;AS=assets||null;SAMPLE=smp||null;
   if(user){OWNER=!!(await user.isOwner());try{const me=await user.me();prefill=(me&&me.name||'').split(' ')[0]}catch(e){}}
   if(db&&user){UID=await user.id();DB=db;
    {const prev=store.get('mp-uid');if(prev!==UID){SET=Object.assign({},DEFSET);for(const k of Object.keys(PLANS))delete PLANS[k];for(const k of Object.keys(LOGS))delete LOGS[k];store.set('mp-set',SET);store.set('mp-plans',{});store.set('mp-logs',{});store.set('mp-uid',UID)}}
@@ -788,10 +892,50 @@ try{const act=document.querySelector('#weeks [aria-pressed=true]');act&&act.scro
    store.set('mp-set',SET);store.set('mp-plans',PLANS);store.set('mp-logs',LOGS);applyStart();cur=0;WEEKS.forEach((w,i)=>{if(today>=w.start)cur=i});{const sw3=store.get('mp-week');if(sw3!=null&&WEEKS[sw3])cur=sw3}ovDs=today<START?START:today>END?END:today;
    db.collection('recipes').onSnapshot(snap=>{SHARED=snap.docs.map(s=>s.data()).filter(r=>r&&r.id&&Array.isArray(r.i)&&Array.isArray(r.m)).map(r=>Object.assign({},r,{s:+r.s||4}));if(!$('v-recipes').contains(document.activeElement))rlist();if(!$('v-plan').contains(document.activeElement))refreshPlan()},()=>{});
    db.collection('recipephotos').onSnapshot(snap=>{const P={};snap.docs.map(x=>x.data()).filter(x=>x&&x.rid&&x.aid&&x.id).sort((a,b)=>(a.at||0)-(b.at||0)).forEach(x=>(P[x.rid]=P[x.rid]||[]).push(x));PHOTOS=P;if(!$('v-recipes').contains(document.activeElement))rlist();if(!$('v-plan').contains(document.activeElement))mealplan()},()=>{});
-   db.doc(sp).onSnapshot(sn=>{if(!sn.exists||(sn.metadata&&sn.metadata.hasPendingWrites))return;const sd=Object.assign({},sn.data());delete sd.k;if(JSON.stringify(Object.assign({},DEFSET,sd))===JSON.stringify(SET))return;const oldS=SET.start;SET=Object.assign({},DEFSET,sd);store.set('mp-set',SET);applyTheme();if(SET.start!==oldS){restart();return}overview();track();if(!$('v-me').contains(document.activeElement))settings()},()=>{});
+   db.doc(sp).onSnapshot(sn=>{if(!sn.exists||(sn.metadata&&sn.metadata.hasPendingWrites))return;const sd=Object.assign({},sn.data());delete sd.k;if(JSON.stringify(Object.assign({},DEFSET,sd))===JSON.stringify(SET))return;const oldS=SET.start,oldP=JSON.stringify(SET.plan||null);SET=Object.assign({},DEFSET,sd);store.set('mp-set',SET);applyTheme();if(SET.start!==oldS||JSON.stringify(SET.plan||null)!==oldP){restart();return}overview();track();if(!$('v-me').contains(document.activeElement))settings()},()=>{});
    READY=true}
  }catch(e){}}
  render();if(!SET.onb)onboard(prefill)})();
+
+/* ---------- upload panels ---------- */
+function planSummary(t,rep){const p=textToPlan(t);if(!p)return {ok:false,msg:'I can’t find any days yet. Start each day on its own line, like “Mon: Lower body”.'};
+ const n=p.w.length===1?Math.max(1,+rep||1):p.w.length,ses=p.w.reduce((a,w)=>a+w.d.filter(x=>x[0]!=='Rest').length,0)*(p.w.length===1?n:1);
+ return {ok:true,one:p.w.length===1,msg:`Found ${n} week${n===1?'':'s'} and ${ses} training session${ses===1?'':'s'}${p.n?' in “'+p.n+'”':''}.`}}
+function planPanel(){const p=myPlan(),how=SAMPLE?'Claude reads it for you.':'The app reads the words on your phone, so check what it finds.';
+ let h=`<div class="panel" id="planp"><h3 style="margin:0 0 8px">My training plan 🏋️</h3><p class="fine" style="margin-top:0">Using: <strong>${p?esc(p.n||'My own plan')+' ('+p.w.length+' week'+(p.w.length===1?'':'s')+')':'HYROX 12-week plan (default)'}</strong></p>
+ <p class="fine">Got your own program? Upload screenshots, photos, a PDF or a text file, or paste it in. It replaces the default plan for you only. ${how}</p>
+ <label class="btn upl">📄 Choose plan files<input type="file" id="pl-f" accept="image/*,application/pdf,.pdf,.txt,text/plain" multiple hidden></label> <span class="fine" id="pl-fn"></span>
+ <textarea class="f" id="pl-paste" placeholder="…or paste your plan here" style="margin-top:8px"></textarea>
+ <p><button type="button" class="btn solid" id="pl-read">Read my plan</button> <button type="button" class="btn" id="pl-edit">Edit my current plan</button>${p?' <button type="button" class="btn" id="pl-reset">Go back to the default plan</button>':''}</p>
+ <p class="status" id="pl-st" aria-live="polite" style="font-weight:700">${esc(PLMSG)}</p>`;
+ if(PLREV){const sm=planSummary(PLREV.t,PLREV.r);h+=`<div class="review"><h4 style="margin:8px 0 4px">Check your plan</h4><p class="fine" style="margin-top:0">Each day starts on its own line (Mon: Lower body). Exercises start with “-”, with sets, reps, times or weights after “ | ”. Fix anything that looks wrong.${PLREV.cut?' <strong>The plan was very long and may be cut short: check the last week.</strong>':''}${PLREV.raw?' <strong>I couldn’t sort this into days automatically. Add the day names (Mon:, Tue: …) and it will work.</strong>':''}</p>
+ <textarea class="f mono" id="pl-txt" rows="16" spellcheck="false">${esc(PLREV.t)}</textarea>
+ <p class="fine" id="pl-sum">${esc(sm.msg)}</p><p id="pl-repw"${sm.one?'':' hidden'}><label>Only one week found. Repeat it for <input class="f" type="number" id="pl-rep" min="1" max="52" value="${+PLREV.r||12}" style="width:80px;display:inline-block"> weeks</label></p>
+ <p><button type="button" class="btn solid" id="pl-save">Use this plan</button> <button type="button" class="btn" id="pl-cancel">Cancel</button></p></div>`}
+ return h+'</div>'}
+function recUpPanel(){if(LITE&&!GH)return '';return `<div class="panel" style="margin-top:18px"><h3 style="margin:0 0 6px">📄 Upload a recipe</h3><p class="fine" style="margin-top:0">Snap a cookbook page, screenshot a recipe, or upload a PDF or text file. ${SAMPLE?'Claude reads it':'The app reads it'} and fills in the recipe form below, so you can check it before saving.</p>
+ <label class="btn upl">📷 Choose photo or file<input type="file" id="ru-f" accept="image/*,application/pdf,.pdf,.txt,text/plain" multiple hidden></label> <span class="fine" id="ru-fn"></span>
+ <textarea class="f" id="ru-paste" placeholder="…or paste the recipe text here" style="margin-top:8px"></textarea>
+ <p style="margin-bottom:0"><button type="button" class="btn solid" id="ru-read">Read recipe</button> <span class="status" id="ru-st" aria-live="polite"></span></p></div>`}
+const fileNames=fs=>[...fs].map(f=>f.name).join(', ');
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='pl-f')$('pl-fn').textContent=fileNames(t.files);if(t.id==='ru-f')$('ru-fn').textContent=fileNames(t.files)});
+$('v-me').addEventListener('input',e=>{const t=e.target;if(t.id!=='pl-txt'&&t.id!=='pl-rep')return;if(!PLREV)return;if(t.id==='pl-txt')PLREV.t=t.value;else PLREV.r=+t.value||1;const sm=planSummary(PLREV.t,PLREV.r);$('pl-sum').textContent=sm.msg;$('pl-repw').hidden=!sm.one});
+$('v-me').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const st=x=>{PLMSG=x;const el=$('pl-st');if(el)el.textContent=x};
+ if(b.id==='pl-read'){const f=$('pl-f').files,pa=$('pl-paste').value;b.disabled=true;st('Reading…');
+  try{const r=await readPlan([...f],pa,st);PLREV={t:r.text,r:12,cut:r.cut,raw:r.raw};PLMSG=r.raw?'Have a look below.':'Done! Check it below, then tap Use this plan.'}
+  catch(err){PLMSG='Sorry, I couldn’t read that: '+((err&&err.message)||'try again')+(err&&err.code==='not_granted'?' You can paste the plan as text instead.':'');b.disabled=false;st(PLMSG);return}
+  settings();const ta=$('pl-txt');if(ta)ta.scrollIntoView({block:'center'});return}
+ if(b.id==='pl-edit'){const p=myPlan();PLREV={t:p?planToText(p):defaultPlanText(),r:(SET.plan&&SET.plan.r)||12};PLMSG='Edit below, then tap Use this plan.';settings();$('pl-txt').focus();return}
+ if(b.id==='pl-cancel'){PLREV=null;PLMSG='';settings();return}
+ if(b.id==='pl-save'){const t=$('pl-txt').value,sm=planSummary(t,PLREV.r);if(!sm.ok){$('pl-sum').textContent=sm.msg;return}
+  SET.plan={t:t.slice(0,60000),r:sm.one?Math.max(1,Math.min(52,+PLREV.r||1)):1};PLREV=null;saveSet();restart();PLMSG='Your plan is in! 💪 '+sm.msg+' Week 1 starts '+nice(START)+'.';settings();tab='me';show();return}
+ if(b.id==='pl-reset'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to switch back';return}SET.plan=null;saveSet();restart();PLMSG='Back on the HYROX 12-week plan.';settings();tab='me';show();return}});
+$('v-recipes').addEventListener('click',async e=>{const b=e.target.closest('#ru-read');if(!b)return;const st=$('ru-st'),say=x=>{st.textContent=x};b.disabled=true;say('Reading…');
+ try{const r=await readRecipe([...$('ru-f').files],$('ru-paste').value,say);
+  if(!r.n&&!r.i.length){say('I couldn’t find a recipe in that. Try a clearer photo, or paste the text.');b.disabled=false;return}
+  ROWS=r.i.length?r.i.map(x=>({q:x.q,u:x.u,n:x.n,c:x.c})):[{q:'',u:'g',n:'',c:'M'}];rform();const f=$('addr').elements;f.n.value=r.n;f.k.value=r.k;f.s.value=r.s;f.t.value=r.t;f.m.value=r.m.join('\n');
+  const box=$('addbox');box.open=true;b.disabled=false;$('ru-f').value='';$('ru-fn').textContent='';$('ru-paste').value='';say('');$('rst').textContent='Read it! Check everything below, then tap Save recipe.';box.scrollIntoView({block:'start'})}
+ catch(err){b.disabled=false;say('Sorry, I couldn’t read that: '+((err&&err.message)||'try again'))}});
 }
 
 </script>
