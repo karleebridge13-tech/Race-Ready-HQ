@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Ready HQ</title>
+<meta name="theme-color" content="#c2185b">
+<meta name="description" content="Family meal planner and HYROX training app.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:image" content="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8fa,#1a1216);--ink:light-dark(#2a1a22,#f7eaf0);--mut:light-dark(#7a5f6c,#c4a9b6);--card:light-dark(#ffffff,#25191f);--line:light-dark(#f1dbe4,#3d2a33);--lead:light-dark(#c2185b,#ff7eae);--leaf:light-dark(#8e5bb5,#c9a3ea);--soft:light-dark(#fde7ef,#3a1f2c);--on:light-dark(#fff,#2a0f1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--lead);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--lead);color:var(--on);padding:20px 0 0}
+header h1{font-size:clamp(30px,6vw,46px)}
+.sub{opacity:.92;margin:4px 0 14px}
+.weeks{display:flex;gap:6px;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory}
+.weeks button{flex:none;scroll-snap-align:start;min-width:48px;height:48px;border-radius:24px;border:2px solid color-mix(in srgb,var(--on) 55%,transparent);background:transparent;color:var(--on);font-weight:700;padding:0 14px}
+.weeks button[aria-pressed=true]{background:var(--on);color:var(--lead);border-color:var(--on)}
+.phase{background:var(--soft);padding:14px 0;border-bottom:1px solid var(--line)}
+.phase .wrap{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.phase b{font-family:Fraunces,Georgia,serif;font-size:22px}
+.tag{display:inline-block;background:var(--lead);color:var(--on);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:700}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;border:0;background:none;padding:12px 14px;min-height:48px;font-weight:700;color:var(--mut);border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--lead)}
+</style>
+<header>
+  <div class="wrap">
+    <h1 id="apptitle">Race Ready HQ</h1>
+    <p class="sub" id="dates">Train hard. Eat well. Show up race ready. · 4 Jan to 4 Apr 2027</p>
+    <div class="weeks" id="weeks" role="group" aria-label="Choose a week"></div>
+  </div>
+</header>
+<section class="phase"><div class="wrap" id="phase"></div></section>
+<nav><div class="wrap" role="tablist" id="tabs">
+  <button role="tab" data-t="week" aria-selected="true">Overview</button>
+  <button role="tab" data-t="train" aria-selected="false">Training</button>
+  <button role="tab" data-t="track" aria-selected="false">How am I tracking</button>
+  <button role="tab" data-t="plan" aria-selected="false">Meal plan</button>
+  <button role="tab" data-t="prep" aria-selected="false">Lunch prep</button>
+  <button role="tab" data-t="recipes" aria-selected="false">Recipes</button>
+  <button role="tab" data-t="shop" aria-selected="false">Shopping</button>
+  <button role="tab" data-t="fuel" aria-selected="false">Training fuel</button>
+  <button role="tab" data-t="me" aria-selected="false">Settings</button>
+</div></nav>
+
+<style>
+main{padding:20px 0 48px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+details.meal{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+details.meal summary{list-style:none;padding:14px 16px;cursor:pointer;display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center;min-height:72px}
+details.meal summary::-webkit-details-marker{display:none}
+.day{font-weight:700;color:var(--lead);font-size:15px;line-height:1.2}
+.day small{display:block;color:var(--mut);font-weight:500;font-size:13px}
+.mname{font-weight:700;font-size:17px;line-height:1.3}
+.mnote{color:var(--mut);font-size:14px}
+.body{padding:0 16px 16px;border-top:1px solid var(--line)}
+.body h3{font-size:17px;margin:14px 0 6px}
+.body ul,.body ol{margin:0;padding-left:20px}
+.body li{margin:3px 0}
+.again{background:var(--soft)}
+.lead{font-size:18px;max-width:70ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:28px;margin:0 0 12px}
+</style>
+<main class="wrap">
+  <section id="v-week"></section>
+  <section id="v-train" hidden></section>
+  <section id="v-track" hidden></section>
+  <section id="v-plan" hidden></section>
+  <section id="v-recipes" hidden></section>
+  <section id="v-prep" hidden></section>
+  <section id="v-shop" hidden></section>
+  <section id="v-fuel" hidden></section>
+  <section id="v-me" hidden></section>
+</main>
+
+<style>
+.shopcat{margin-bottom:18px}
+.shopcat h3{font-size:20px;margin:0 0 6px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:4px 16px}
+.items label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.items input{width:22px;height:22px;accent-color:var(--leaf);flex:none}
+.items input:checked+span{text-decoration:line-through;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.btn{border:2px solid var(--lead);background:none;color:var(--lead);border-radius:22px;padding:8px 16px;min-height:44px;font-weight:700}
+.addrow{display:flex;gap:8px;margin-bottom:8px}
+.addrow input{flex:1;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.del{margin-left:auto;border:0;background:none;color:var(--mut);font-size:22px;min-width:44px;min-height:44px}
+.prog{height:10px;background:var(--line);border-radius:5px;overflow:hidden;flex:1 1 160px}
+.prog i{display:block;height:100%;background:var(--leaf);width:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.fine{color:var(--mut);font-size:14px}
+.ov td{padding:12px 10px}
+.ov .dd{font-weight:700;color:var(--lead);white-space:nowrap}
+.ov .dd small{display:block;color:var(--mut);font-weight:500}
+.ov .tt{font-weight:700}
+.ov .sm{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+.ov tr.rest .tt{color:var(--leaf)}
+.ov tr.today{background:var(--soft)}
+.log h3{font-size:17px;margin:16px 0 6px}
+.parts{display:grid;gap:10px;margin-top:10px}
+.part{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.part{grid-template-columns:1fr}}
+.part b{display:block}.part small{color:var(--mut);display:block}
+.f{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea.f{min-height:88px;resize:vertical}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}
+.chk input{width:22px;height:22px;accent-color:var(--leaf)}
+.done{display:inline-block;background:var(--leaf);color:var(--on);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.thumbs figure{margin:0;position:relative}
+.thumbs img{width:110px;height:110px;object-fit:cover;border-radius:10px;display:block}
+.thumbs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:16px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px}
+.upl{display:inline-flex;align-items:center;gap:8px}
+.status{font-size:13px;color:var(--mut)}
+.heads{background:var(--soft);border-left:5px solid var(--lead);border-radius:10px;padding:12px 14px;margin:0 0 16px}
+.heads strong{display:block;color:var(--lead)}
+.chip{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin:2px 4px 2px 0;color:var(--on);background:var(--leaf)}
+.chip.away{background:var(--mut)}.chip.race{background:var(--lead)}
+.ov tr.away{opacity:.85}.ov tr.away td{background:color-mix(in srgb,var(--mut) 10%,transparent)}
+.dnote{background:var(--soft);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px}
+.cal{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:4px;align-items:center}
+.cal .h{font-size:12px;color:var(--mut);text-align:center;font-weight:700}
+.cal .wl{font-size:12px;color:var(--mut);font-weight:700;padding-right:4px;white-space:nowrap}
+.cell{aspect-ratio:1;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--mut);cursor:pointer;padding:0}
+.cell.done{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
+.cell.miss{background:color-mix(in srgb,var(--lead) 14%,var(--card));border-color:var(--lead);color:var(--lead)}
+.cell.rest{background:var(--soft);border-color:transparent}
+.cell.away{background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 4px,var(--card) 4px,var(--card) 8px)}
+.cell.race{background:var(--lead);color:var(--on);border-color:var(--lead)}
+.cell.today{outline:3px solid var(--ink);outline-offset:1px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:0 0 18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:34px;line-height:1;color:var(--lead)}
+.stat span{font-size:14px;color:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:12px 0}
+.key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<style>
+:root[data-pal=ocean]{--bg:light-dark(#f6fbfd,#0e1a20);--ink:light-dark(#10232c,#e6f3f8);--mut:light-dark(#557080,#9fbccb);--card:light-dark(#fff,#16252d);--line:light-dark(#d7e9f1,#25404d);--lead:light-dark(#0b6e99,#5cc3ee);--leaf:light-dark(#1f8a70,#7fd6b9);--soft:light-dark(#e4f3fa,#12313f);--on:light-dark(#fff,#08202b)}
+:root[data-pal=sage]{--bg:light-dark(#f8faf6,#121814);--ink:light-dark(#1d2a21,#e9f1ea);--mut:light-dark(#5f7366,#a9bdaf);--card:light-dark(#fff,#1a231d);--line:light-dark(#dfe8de,#2c3a30);--lead:light-dark(#3f7d5a,#8fd1a9);--leaf:light-dark(#b5835a,#e0b48a);--soft:light-dark(#e9f2ea,#1f3326);--on:light-dark(#fff,#10201a)}
+:root[data-pal=sunset]{--bg:light-dark(#fffaf5,#1c140f);--ink:light-dark(#2b1a10,#f8ece2);--mut:light-dark(#7c624f,#cdb3a0);--card:light-dark(#fff,#261b14);--line:light-dark(#f3dfcd,#3e2c20);--lead:light-dark(#d9480f,#ff8a4c);--leaf:light-dark(#b07d00,#f2c14e);--soft:light-dark(#fdebdd,#3a2214);--on:light-dark(#fff,#2a1206)}
+:root[data-pal=lavender]{--bg:light-dark(#faf8ff,#16131f);--ink:light-dark(#241b33,#efe9fa);--mut:light-dark(#6c6182,#b8acd0);--card:light-dark(#fff,#1f1a2b);--line:light-dark(#e6def5,#352c47);--lead:light-dark(#6f4bb2,#b99af0);--leaf:light-dark(#c0507f,#f29ac0);--soft:light-dark(#efe8fb,#2b2140);--on:light-dark(#fff,#1d1230)}
+:root[data-pal=slate]{--bg:light-dark(#f7f8fa,#111418);--ink:light-dark(#1e2530,#e8ecf2);--mut:light-dark(#5e6a7a,#a3adbb);--card:light-dark(#fff,#1a1f26);--line:light-dark(#dfe3ea,#2d3440);--lead:light-dark(#334155,#a5b4cb);--leaf:light-dark(#0e8f8e,#5fd6d4);--soft:light-dark(#e8ecf2,#232b36);--on:light-dark(#fff,#111418)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;align-items:end}
+.two label,.panel>label{display:block;font-weight:700;font-size:14px}
+.irow{display:grid;grid-template-columns:70px 100px minmax(0,1fr) 140px 44px;gap:6px;margin-bottom:6px}
+@media(max-width:600px){.irow{grid-template-columns:70px 90px minmax(0,1fr) 44px}.irow select[data-rf=c]{grid-column:1/-2}}
+.pday{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.phead{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center}
+.phead .mnote{display:block;margin-top:4px}
+details.inner{border:0;margin-top:6px}details.inner summary{min-height:44px;padding:6px 0;display:block;color:var(--lead)}details.inner .body{padding:0;border:0}
+.pals{display:flex;flex-wrap:wrap;gap:8px}
+.pal{display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--card);border-radius:22px;padding:6px 12px 6px 6px;min-height:44px;font-weight:700}
+.pal span{width:28px;height:28px;border-radius:14px;display:inline-block}
+.pal.on{border-color:var(--lead)}
+.hol{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.btn.solid{background:var(--lead);color:var(--on)}
+.bar .f{width:auto}
+.feel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fe{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 2px;min-height:64px;display:grid;place-items:center;gap:2px;color:var(--mut)}
+.fe span{font-size:26px;line-height:1}.fe small{font-size:12px;font-weight:700}
+.fe.on{border-color:var(--lead);background:var(--soft);color:var(--ink)}
+.fsum{font-size:18px;margin-left:6px;vertical-align:-2px}
+.modes{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:10px}
+.modebtns{display:flex;flex-wrap:wrap;gap:6px}
+.mb{border:2px solid var(--line);background:var(--card);border-radius:22px;padding:6px 14px;min-height:44px;font-weight:700;color:var(--ink)}
+.mb.big{flex:1 1 180px;min-height:52px;font-size:16px}
+.linkb{border:0;background:none;color:var(--lead);font-weight:700;text-decoration:underline;padding:8px 4px;min-height:44px;font-size:14px}
+.linkb.on{text-decoration:none;background:var(--card);border-radius:8px}
+.mb.on{border-color:var(--lead);background:var(--lead);color:var(--on)}
+.hero{background:linear-gradient(135deg,var(--lead),var(--leaf));color:var(--on);border-radius:20px;padding:20px;margin:0 0 18px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:color-mix(in srgb,var(--on) 14%,transparent)}
+.hero .kick{font-size:13px;font-weight:700;letter-spacing:.04em;opacity:.9}
+.hero .big{display:block;font-family:Fraunces,Georgia,serif;font-size:clamp(40px,9vw,64px);line-height:1;margin:6px 0}
+.hero .big small{font-size:20px;font-family:Figtree,sans-serif}
+.hero p{margin:6px 0;position:relative;z-index:1}.hsub{font-weight:700}
+.countdown{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;position:relative;z-index:1}
+.countdown span{background:color-mix(in srgb,var(--on) 16%,transparent);border-radius:12px;padding:8px 12px;font-size:13px;min-width:84px}
+.countdown b{display:block;font-size:24px;font-family:Fraunces,Georgia,serif}
+.stations{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;position:relative;z-index:1}
+.stations span{border:1px solid color-mix(in srgb,var(--on) 45%,transparent);border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700}
+.hcheer{font-weight:700}
+.hraces{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;position:relative;z-index:1}.hraces span{background:color-mix(in srgb,var(--on) 16%,transparent);border-radius:8px;padding:4px 10px;font-size:13px}
+.hero.live{animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--lead) 50%,transparent)}to{box-shadow:0 0 0 10px color-mix(in srgb,var(--lead) 0%,transparent)}}
+.cell.race{background:linear-gradient(135deg,var(--lead),var(--leaf));color:var(--on);border:0;font-size:18px;box-shadow:0 0 0 3px color-mix(in srgb,var(--lead) 30%,transparent)}
+.rthumb{width:56px;height:56px;object-fit:cover;border-radius:10px}
+.rcover{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;margin-top:12px;display:block}
+.rgal{display:flex;gap:8px;overflow-x:auto;margin:8px 0}.rgal figure{margin:0;position:relative;flex:none}
+.rgal img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block}
+.rgal button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:14px;border:0;background:rgba(0,0,0,.6);color:#fff}
+.pthumb{width:48px;height:48px;object-fit:cover;border-radius:10px;margin-top:6px;display:block}
+.lpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:10px}
+.lpopt{display:grid;gap:6px;justify-items:center;text-align:center;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px;min-height:44px;font-weight:700;font-size:13px;color:var(--ink)}
+.lpopt img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.lpi{font-size:30px}
+.lpopt.on{border-color:var(--lead);background:var(--soft)}
+.ovtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+@media(max-width:760px){.ovtop{grid-template-columns:1fr}}
+.today .dnav{display:flex;align-items:center;gap:10px;margin-bottom:10px}.today .dnav>div{flex:1;text-align:center}
+.today h2{margin:2px 0 0}.kick{font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--lead)}
+.navb{width:44px;height:44px;border-radius:22px;border:2px solid var(--line);background:var(--card);font-size:22px;color:var(--ink)}.navb:disabled{opacity:.35}
+.trio{display:grid;gap:10px}.tile{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font-size:16px;line-height:1.3}.tl{display:block;font-size:12px;font-weight:700;color:var(--lead);text-transform:none}
+.ti{font-size:26px;line-height:1;flex:none;width:44px;text-align:center}.tphoto{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none}
+.trio.big .tile b{font-size:18px}.btn.sm{min-height:36px;padding:4px 12px;font-size:13px;margin-top:6px}
+.progp{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ring{width:170px;height:170px}.rbg{fill:none;stroke:var(--line);stroke-width:12}.rfg{fill:none;stroke:var(--leaf);stroke-width:12;stroke-linecap:round;transition:stroke-dasharray .6s}
+.rt{font-family:Fraunces,Georgia,serif;font-size:28px;font-weight:700;fill:var(--ink)}.rs{font-size:11px;fill:var(--mut)}
+.pstats{display:grid;gap:8px;width:100%}.pstats>div{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:6px}.pstats b{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--lead)}.pstats span{font-size:13px;color:var(--mut)}
+.ph{margin:0 0 10px;font-size:19px}.plus{font-size:22px;min-width:48px;padding:0}
+.items.one{grid-template-columns:1fr}
+.rem{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.rem label{display:flex;gap:10px;align-items:center;min-height:44px;flex:1}
+.rem input{width:22px;height:22px;accent-color:var(--leaf)}.rem small{display:block;color:var(--mut)}.rem small.late{color:var(--lead);font-weight:700}.rem small.duet{color:var(--leaf);font-weight:700}
+.rem.x span{text-decoration:line-through;color:var(--mut)}
+.quote{margin:6px 0 0;width:100%;background:linear-gradient(135deg,var(--soft),color-mix(in srgb,var(--leaf) 16%,var(--card)));border-radius:16px;padding:16px 16px 10px;position:relative}
+.quote::before{content:"\201C";position:absolute;top:-10px;left:10px;font-family:Fraunces,Georgia,serif;font-size:72px;color:var(--lead);opacity:.35;line-height:1}
+.quote blockquote{margin:14px 0 8px;font-family:Fraunces,Georgia,serif;font-size:20px;line-height:1.3;transition:opacity .25s}
+.quote blockquote.fade{opacity:0}
+.quote figcaption{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut);font-weight:700}
+.qn{width:40px;height:40px;font-size:18px}
+.goal{font-size:18px}.goal b{font-family:Fraunces,Georgia,serif;font-size:24px}
+.goalin{display:block;font-size:13px;font-weight:700;margin-top:6px}
+.racerow{grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 10px;padding:14px 16px;border-radius:16px;background:linear-gradient(120deg,var(--lead),var(--leaf));color:var(--on);position:relative;overflow:hidden}
+.racerow .flag{width:54px;height:54px;flex:none;border-radius:10px;background:conic-gradient(var(--on) 0 25%,transparent 0 50%,var(--on) 0 75%,transparent 0) 0 0/18px 18px;opacity:.9;box-shadow:inset 0 0 0 2px var(--on)}
+.racerow .rrin{flex:1 1 220px;display:grid;gap:2px}.racerow .kick{color:var(--on);opacity:.9}
+.racerow b{font-family:Fraunces,Georgia,serif;font-size:clamp(22px,4vw,30px);line-height:1.1}
+.rrstats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rrstats span{background:color-mix(in srgb,var(--on) 18%,transparent);border-radius:20px;padding:3px 10px;font-size:13px}.rrstats b{font-size:15px;font-family:Figtree,sans-serif}
+.rrgo{border-color:var(--on);color:var(--on);background:transparent}
+.racerow.live{animation:glow 1.6s ease-in-out infinite alternate}
+.litebar{background:var(--ink);color:var(--bg);font-size:14px;padding:8px 0}.litebar a{color:var(--bg);font-weight:700}
+.heads a{color:var(--lead);font-weight:700}
+#welcome{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;padding:16px}
+#welcome[hidden]{display:none}
+#welcome .card{background:var(--bg);border-radius:18px;padding:22px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#welcome h2{font-size:30px}
+</style>
+<div id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="w-h"><form class="card" id="w-form"><h2 id="w-h">Welcome</h2><p>Make this app yours. Add your name and choose a colour scheme; you can change both later in Settings.</p><label style="font-weight:700">Your name<input class="f" id="w-name" maxlength="30" placeholder="First name"></label><p style="font-weight:700;margin:14px 0 6px">Colour scheme</p><div class="pals" id="w-pals"></div><p style="font-weight:700;margin:14px 0 6px">Your HYROX race (optional)</p><div class="two"><label>Date<input class="f" type="date" id="w-race"></label><label>Event<input class="f" id="w-rname" placeholder="e.g. HYROX Brisbane"></label><label>Goal time to beat<input class="f" id="w-goal" placeholder="e.g. 1:25:00" inputmode="numeric" maxlength="8"></label></div><p style="margin-top:18px"><button class="btn solid" type="submit">Let's go</button></p></form></div>
+<script>window.__LITE=1;window.__GH=1;window.__SHARED=[];</script>
+<script>
+/* Training plan data: HYROX 12-week plan 2027 */
+const WEEKS=[
+ {w:'1',d:'4–9 Jan',ph:'Base',m:'A',c:'Standard plate; extra carbs Fri and Sat dinner',start:'2027-01-04'},
+ {w:'2',d:'11–16 Jan',ph:'Base',m:'B',c:'Standard plate; extra carbs Fri and Sat dinner',start:'2027-01-11'},
+ {w:'3',d:'18–23 Jan',ph:'Base (heaviest)',m:'C',c:'Add fruit to lunches; extra carbs Fri and Sat dinner',start:'2027-01-18'},
+ {w:'4',d:'25–30 Jan',ph:'Deload',m:'D',c:'Standard plate, no extras',start:'2027-01-25'},
+ {w:'5',d:'1–6 Feb',ph:'Build',m:'A',c:'Extra fist of carbs on training days; carb snack after sessions',start:'2027-02-01'},
+ {w:'6',d:'8–13 Feb',ph:'Build',m:'B',c:'Extra fist of carbs on training days; carb snack after sessions',start:'2027-02-08'},
+ {w:'7',d:'15–20 Feb',ph:'Build (hardest)',m:'C',c:'As week 5, plus a bigger Fri dinner before the back-half sim',start:'2027-02-15'},
+ {w:'8',d:'22–27 Feb',ph:'Deload + half-sim test',m:'D',c:'Standard plate, then extra carbs Fri dinner and Sat breakfast before the test',start:'2027-02-22'},
+ {w:'9',d:'1–6 Mar',ph:'Peak',m:'A',c:'Extra carbs most days; add a grain to each lunch',start:'2027-03-01'},
+ {w:'10',d:'8–13 Mar',ph:'Peak',m:'B',c:'Extra carbs most days; add a grain to each lunch',start:'2027-03-08'},
+ {w:'11',d:'15–20 Mar',ph:'Peak (full race rehearsal)',m:'C',c:'Extra carbs most days. Practise your race-eve dinner and race breakfast on Fri and Sat',start:'2027-03-15'},
+ {w:'12',d:'22–27 Mar',ph:'Sharpen',m:'D',c:'Standard plate',start:'2027-03-22'},
+ {w:'Race',d:'29 Mar–4 Apr',ph:'Race week',m:'A',c:'Normal early in the week, then extra carbs the 2 days before your wave',start:'2027-03-29'}
+];
+const SESS={Mon:'Lower body strength + WOD',Tue:'Upper body + sled pull + WOD',Wed:'Full body + partner WOD',Thu:'Engine: runs, bike, Pilates',Fri:'Rest',Sat:'Compromised running / HYROX sim',Sun:'Rest or easy walk'};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const R=['Rest','Optional 20–30 min easy walk or mobility'];
+const TR=[
+[['Lower body · Back squat 4×8 @ RPE 7','Reverse lunge + RDL. WOD 12-min AMRAP: 400 m run, 15 wall balls, 10 KB swings'],['Upper body · Strict press 4×8','DB row, incline bench, sled pull 3×20 m. WOD 12-min EMOM: ski, push-ups, 200 m run'],['Full body · Deadlift 4×8','DB thrusters + sled push, suitcase carry. Partner 18-min AMRAP: row, wall balls, burpee broad jumps'],['Run + engine (46 min) · 5 × 500 m @ RPE 7','Bike 2 × 4 min, Pilates core'],R,['Compromised running (45 min)','4 rounds: 1 km @ threshold, 500 m ski, 2 × 25 m sled push'],R],
+[['Lower body · Deadlift 4×8 @ RPE 7–8','Goblet squat + walking lunges. WOD 5 RFT: row, goblet squats, box step-overs'],['Upper body · DB bench 4×8','Pull-ups, landmine press, sled pull 3×20 m. WOD 12-min AMRAP: ski, DB push press, pull-ups'],['Full body · Back squat 4×8','KB swings, renegade row, farmers carry. Partner 20-min YGIG: 400 m run / max wall balls'],['Run + engine (50 min) · Pyramid 400–1200 m','Row 2 × 750 m, Pilates core'],R,['Compromised running (45 min)','4 rounds: 1 km @ threshold, 500 m row, 20 wall balls, 50 m farmers carry'],R],
+[['Lower body · Back squat 5×6 @ RPE 8','RDL + sandbag lunges. WOD 14-min EMOM: wall balls / 200 m run'],['Upper body · Strict press 5×6','Barbell row, push-ups, heavy sled pull 4×20 m. WOD 4 RFT: ski, push-ups, farmers carry'],['Full body · Deadlift 5×6','DB push press + sled push. Partner for time: 2000 m row, 100 wall balls, lunges, 1000 m ski'],['Run + engine (46 min) · Fartlek 8 × (1 min fast, 2 min easy)','Ski 3 × 500 m, Pilates core'],R,['Half-distance run-through (48 min)','8 rounds: 500 m run + half of each station'],R],
+[['Lower body (deload) · Deadlift 3×6 @ RPE 6','Goblet squat, hip mobility. Easy 10-min AMRAP'],['Upper body (deload) · DB bench 3×8 @ RPE 6','Pull-ups, landmine press. Easy 10-min AMRAP'],['Full body (deload) · Back squat 3×6 @ RPE 6','Lunges, Pallof, carry. Easy partner 15-min AMRAP'],['Run + engine (38 min) · 4 × 400 m @ RPE 7','10 min steady row or bike, Pilates core'],R,['Easy compromised running (40 min)','4 × (1 km Zone 2 + 2 min station technique)'],R],
+[['Lower body · Front squat 5×5 @ RPE 7','Bulgarian split squat + Nordic curl, heavy sled push. WOD 3 RFT: 500 m row, lunges, 20 wall balls'],['Upper body · Push press 5×5','Pendlay row, incline bench, heavy sled pull 4×20 m. WOD 15-min EMOM: ski, burpees, farmers carry'],['Full body · Deadlift 5×5','Thrusters + front-rack carry, woodchop. Partner 20-min YGIG: sled push, sled pull, burpee broad jumps'],['Run + engine (47 min) · Ladder 1200→400 m','Faster each rep (record splits). Row 2 × 250 m, Pilates core'],R,['Compromised 1 km repeats (48 min)','5 × (1 km @ race pace + one station)'],R],
+[['Lower body · Deadlift 5×5 @ RPE 8','Front-rack lunge + goblet squat, heavy sled push. WOD 14-min AMRAP: 400 m run, burpee broad jumps, wall balls'],['Upper body · Bench press 5×5','Weighted pull-ups, landmine, heavy sled pull 5×20 m. WOD 3 RFT: row, ski, sled pull, 200 m run'],['Full body · Front squat 5×5','Hip thrust + bear-hug carry. Partner 18-min AMRAP: run together, row, wall balls, lunges'],['Run + engine (50 min) · Pyramid 400–1200 m @ RPE 8','750 m ski + 750 m row, Pilates core'],R,['Front-half simulation (48 min)','4 × 1 km @ race pace with ski, sled push, sled pull at race weight'],R],
+[['Lower body · Front squat 4×4 @ RPE 8–9','Sandbag lunges + single-leg RDL, heavy sled push. WOD for time: 800 m run, 50 wall balls, lunges, 800 m run'],['Upper body · Push press 4×4','Pendlay row, DB bench, sled pull 5×20 m (30 s rest). WOD 14-min AMRAP: row, ski, burpees, 200 m run'],['Full body · Deadlift 4×4','Thrusters + heavy farmers carry. Partner mini doubles race (20-min cap)'],['Run + engine (48 min) · Broken threshold 3 × (800 + 400 m)','Air bike 2 × 2 min, Pilates core'],R,['Back-half simulation (50 min)','5 × 1 km + burpee broad jumps, row, farmers carry, lunges, wall balls'],R],
+[['Lower body (deload) · Deadlift 3×5 @ RPE 6','Light lunges, mobility. Easy 10-min EMOM'],['Upper body (deload) · Seated DB press 3×8','DB row, light sled pull. Easy 10-min AMRAP'],['Full body (deload) · Front squat 3×5 @ RPE 6','Carry, side plank. Easy partner session: agree your race-day splits'],['Run + engine (40 min) · Machine ladder 1-2-3-2-1 min','8 min Zone 2 jog, Pilates core. Keep it easy'],R,['Half-sim benchmark (45 min)','8 × (500 m run + half station) for time. Sets your race pace'],R],
+[['Lower body · Back squat 5×3 @ RPE 8','Box jumps + sandbag lunges, single-leg RDL. WOD every 3 min × 5: 300 m @ race pace + 15 wall balls'],['Upper body · Push press 5×3','Chest-supported row, DB bench, sled pull into 200 m runs. WOD every 2:30 × 6: row or ski + 150 m run'],['Full body · Deadlift 5×3','KB swings + bear-hug carry, med ball throws. Partner doubles race pace (20-min cap)'],['Run + engine (48 min) · 3 × 7 min @ race pace','1000 m ski, Pilates core'],R,['Front-half sim at race pace (50 min)','Stations 1–4 with 5 × 1 km, race weight'],R],
+[['Lower body · Deadlift 4×3 @ RPE 8–9','Broad jumps + Bulgarian split squat, Copenhagen plank. WOD 12-min AMRAP: 400 m @ race pace, lunges, 25 wall balls'],['Upper body · Bench press 4×3','Weighted pull-ups, landmine, heavy sled pull 5×20 m. WOD 12-min AMRAP: row, ski, burpees, farmers carry'],['Full body · Back squat 4×3','Thrusters + farmers carry, landmine rotation. Partner 18-min YGIG: 400 m run / max row'],['Run + engine (47 min) · Ladder 1200→400 m','Beat your week 5 splits. Row 2 × 250 m, Pilates core'],R,['Back-half sim at race pace (50 min)','4 × 1 km + row, farmers carry, lunges, wall balls'],R],
+[['Lower body · Back squat 3×3 @ RPE 8','Box jumps + step-ups, Pallof. WOD every 3 min × 4: 400 m @ race pace + 20 wall balls'],['Upper body · Push press 3×3','Pull-ups, DB bench, sled pull 4×25 m. WOD 3 RFT: ski, sled pull, 200 m run'],['Full body · Deadlift 3×3','Bear-hug carry, med ball throws. Partner every 4 min × 4: run together, sled push, 30 wall balls'],['Run + engine (44 min) · 5 × 800 m @ race pace','Bike 2 × 3:30 easy, Pilates core'],R,['Doubles race rehearsal (about 60 min)','All 8 stations in race order with your partner, 500 m runs together'],R],
+[['Lower body · Deadlift 3×3 @ RPE 7','Box jumps, lunges. WOD 10-min EMOM: wall balls / 200 m @ race pace'],['Upper body · Bench press 3×3 @ RPE 7','Pull-ups, sled pull 3×20 m. WOD 3 RFT: row, ski, 200 m run'],['Full body · Back squat 2×3 @ RPE 7','Farmers carry, Pallof. Partner 15-min transitions practice'],['Run + engine (35 min) · Shakeout 3 × (400 m + 250 m ski)','Race pace, light Pilates core'],R,['Race-pace check + opener (R−5)','10 min easy, then 4 × 1 km @ race pace. Add 250 m row or ski if you have a gym'],['Zone 2 run + mobility (R−4)','30 min easy run, 10 min mobility']],
+[['Partner rehearsal (R−3, 30 min)','2 rounds: 500 m run, sled push, sled pull, 250 m row @ RPE 6–7'],['Rest (R−2)','Carb-load day 1'],['Shake-out (R−1, 15 min)','10 min easy jog, 4 × 20 s strides, mobility. Carb-load day 2'],['Race day','The plan finishes here: if your HYROX is today, go get it! Otherwise an easy session or rest'],['Recovery','Easy walk or mobility'],['Recovery','Easy walk or mobility'],['Recovery','Easy walk or mobility']]
+];
+const P=s=>s.split(' | ').map(x=>x.split(' ~ '));
+const TD=[
+{Mon:P('A Squat ~ Back squat ~ 4×8 @ RPE 7, rest 2 min | B1 Lunge ~ DB reverse lunge ~ 3×8 each leg | B2 Hinge ~ Romanian deadlift ~ 3×10, superset with B1 | C Core ~ Pallof press ~ 3×10 each side | WOD ~ 12 min AMRAP ~ 400 m run, 15 wall balls, 10 KB swings (24/16 kg)'),Tue:P('A Push ~ Strict press ~ 4×8 @ RPE 7, rest 2 min | B1 Pull ~ Chest-supported DB row ~ 4×10 | B2 Push ~ Incline DB bench press ~ 3×10, superset with B1 | C Pull ~ Sled pull, hand-over-hand ~ 3×20 m, moderate | WOD ~ 12 min EMOM ~ 12/10 cal ski · 10 push-ups · 200 m run'),Wed:P('A Hinge ~ Barbell deadlift ~ 4×8 @ RPE 7, rest 2 min | B1 Squat + push ~ DB thrusters ~ 3×10 | B2 ~ Sled push ~ 3×20 m, moderate | C Carry ~ Suitcase carry ~ 3×30 m each side | Partner WOD ~ 18 min AMRAP ~ 30 cal row, 30 wall balls, 20 burpee broad jumps'),Thu:P('Main ~ 5 × 500 m run ~ RPE 7, 90 s rest | Then ~ Air bike or BikeErg ~ 2 × 4 min @ RPE 6, 60 s rest | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ 4 rounds ~ 1 km run @ threshold, 500 m SkiErg, 2 × 25 m sled push; 2 min rest')},
+{Mon:P('A Hinge ~ Barbell deadlift ~ 4×8 @ RPE 7–8, rest 2 min | B1 Squat ~ Goblet squat ~ 3×10, 3 s lowering | B2 Lunge ~ DB walking lunges ~ 3×24 steps | C Rotation ~ Side plank with reach-through ~ 3×8 each side | WOD ~ 5 RFT (14 min cap) ~ 15 cal row, 12 goblet squats, 10 box step-overs'),Tue:P('A Push ~ DB bench press ~ 4×8 @ RPE 7–8 | B1 Pull ~ Pull-ups ~ 4×6–8 | B2 Push ~ Half-kneeling landmine press ~ 3×8 each arm | C Pull ~ Sled pull ~ 3×20 m, heavier than week 1 | WOD ~ 12 min AMRAP ~ 10 cal ski, 10 DB push press, 8 pull-ups'),Wed:P('A Squat ~ Back squat ~ 4×8 @ RPE 7–8 | B1 Hinge ~ KB swings ~ 3×15 | B2 Pull ~ Renegade row ~ 3×8 each side | C Carry ~ Farmers carry ~ 3×40 m, heavy | Partner WOD ~ 20 min YGIG ~ A runs 400 m, B max wall balls; swap'),Thu:P('Main ~ Pyramid 400-800-1200-800-400 m ~ RPE 7, 90 s rest | Then ~ Row ~ 2 × 750 m @ Zone 2/3 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ 4 rounds ~ 1 km run @ threshold, 500 m row, 20 wall balls, 50 m farmers carry')},
+{Mon:P('A Squat ~ Back squat ~ 5×6 @ RPE 8 | B1 Hinge ~ Romanian deadlift ~ 3×8 | B2 Lunge ~ Sandbag walking lunges ~ 3×20 m, race weight | C Core ~ Copenhagen plank ~ 3×20 s each side | WOD ~ 14 min EMOM ~ Odd: 15 wall balls · even: 200 m run'),Tue:P('A Push ~ Strict press ~ 5×6 @ RPE 8 | B1 Pull ~ Barbell bent-over row ~ 4×8 | B2 Push ~ Close-grip push-ups ~ 3×10–12 | C Pull ~ Sled pull ~ 4×20 m, heavy | WOD ~ 4 RFT (14 min cap) ~ 250 m ski, 12 hand-release push-ups, 40 m farmers carry'),Wed:P('A Hinge ~ Barbell deadlift ~ 5×6 @ RPE 8 | B1 Push ~ DB push press ~ 3×8 | B2 ~ Sled push ~ 4×20 m | C ~ Landmine rotation + suitcase carry ~ 3×8 each side + 3×30 m | Partner WOD ~ For time (18 min cap) ~ 2000 m row, 100 wall balls, 80 m sandbag lunges, 1000 m ski'),Thu:P('Main ~ Fartlek 8 × (1 min fast, 2 min easy) ~ Fast at RPE 8 | Then ~ SkiErg ~ 3 × 500 m @ RPE 7 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Half-distance run-through ~ 8 rounds: 500 m run + half of each station')},
+{Mon:P('A Hinge ~ Barbell deadlift ~ 3×6 @ RPE 6 | B Squat ~ Goblet squat ~ 2×8, light | C Mobility ~ Hip mobility flow ~ 5 min | WOD ~ 10 min AMRAP, easy ~ 200 m run, 10 air squats, 10 walking lunges'),Tue:P('A Push ~ DB bench press ~ 3×8 @ RPE 6 | B1 Pull ~ Pull-ups ~ 3×5 | B2 Push ~ Half-kneeling landmine press ~ 2×8 each arm | WOD ~ 10 min AMRAP, easy ~ 10 cal ski, 10 ring rows, 10 band pull-aparts'),Wed:P('A Squat ~ Back squat ~ 3×6 @ RPE 6 | B Lunge ~ DB reverse lunge ~ 2×8 each leg | C ~ Pallof press + suitcase carry ~ 2×10 + 2×30 m | Partner WOD ~ 15 min AMRAP, easy ~ 10 cal bike, 10 KB swings, 10 air squats'),Thu:P('Main ~ 4 × 400 m run ~ RPE 7, 90 s rest | Then ~ Row or bike ~ 10 min steady @ RPE 6 | Core ~ Mat Pilates ~ 10 min'),Sat:P('Main ~ 4 rounds at Zone 2 ~ 1 km run + 2 min station technique')},
+{Mon:P('A Squat ~ Front squat ~ 5×5 @ RPE 7 | B1 Lunge ~ Bulgarian split squat ~ 3×8 each leg | B2 Hinge ~ Nordic hamstring curl ~ 3×5 | C ~ Heavy sled push ~ 4×15 m | WOD ~ 3 RFT (15 min cap) ~ 500 m row, 20 m sandbag lunges, 20 wall balls'),Tue:P('A Push ~ Push press ~ 5×5 @ RPE 7 | B1 Pull ~ Pendlay row ~ 4×6 | B2 Push ~ Incline DB bench press ~ 3×10 | C Pull ~ Heavy sled pull ~ 4×20 m | WOD ~ 15 min EMOM ~ 15/12 cal ski · 10 burpees · 40 m farmers carry'),Wed:P('A Hinge ~ Deadlift ~ 5×5 @ RPE 7 | B1 ~ DB thrusters ~ 4×4, heavy | B2 Carry ~ Front-rack KB carry ~ 3×40 m | C Rotation ~ Woodchop ~ 3×10 each side | Partner WOD ~ 20 min YGIG ~ 50 m sled push, 25 m sled pull, 10 burpee broad jumps'),Thu:P('Main ~ Ladder 1200-1000-800-600-400 m ~ RPE 7→9, record splits | Then ~ Row ~ 2 × 250 m @ RPE 8 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ 5 rounds: 1 km @ race pace + station ~ Sled push 50 m · BBJ 40 m · row 500 m · lunges 50 m · 30 wall balls')},
+{Mon:P('A Hinge ~ Deadlift ~ 5×5 @ RPE 8 | B1 Lunge ~ Front-rack reverse lunge ~ 3×6 each leg | B2 Squat ~ Goblet squat ~ 3×10 | C ~ Heavy sled push ~ 4×15 m | WOD ~ 14 min AMRAP ~ 400 m run, 10 burpee broad jumps, 20 wall balls'),Tue:P('A Push ~ Bench press ~ 5×5 @ RPE 8 | B1 Pull ~ Weighted pull-ups ~ 5×5 | B2 Push ~ Half-kneeling landmine press ~ 3×8 each arm | C Pull ~ Heavy sled pull ~ 5×20 m | WOD ~ 3 RFT (15 min cap) ~ 300 m row, 250 m ski, 25 m sled pull, 200 m run'),Wed:P('A Squat ~ Front squat ~ 5×5 @ RPE 8 | B1 Hinge ~ Barbell hip thrust ~ 3×10 | B2 Carry ~ Sandbag bear-hug carry ~ 3×40 m | C Rotation ~ Landmine rotation ~ 3×8 each side | Partner WOD ~ 18 min AMRAP ~ 400 m run together, then 500 m row, 40 wall balls, 40 m lunges'),Thu:P('Main ~ Pyramid 400-800-1200-800-400 m ~ RPE 8, compare with week 2 | Then ~ SkiErg + row ~ 750 m each @ Zone 2/3 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Front-half simulation ~ 1 km, 1000 m ski, 1 km, 50 m sled push, 1 km, 50 m sled pull, 1 km')},
+{Mon:P('A Squat ~ Front squat ~ 4×4 @ RPE 8–9 | B1 Lunge ~ Sandbag walking lunges ~ 3×20 m | B2 Hinge ~ Single-leg RDL ~ 3×8 each leg | C ~ Heavy sled push ~ 4×15 m | WOD ~ For time (15 min cap) ~ 800 m run, 50 wall balls, 50 m lunges, 800 m run'),Tue:P('A Push ~ Push press ~ 4×4 @ RPE 8–9 | B1 Pull ~ Pendlay row ~ 4×5 | B2 Push ~ DB bench press ~ 3×8 | C Pull ~ Heavy sled pull ~ 5×20 m, 30 s rest | WOD ~ 14 min AMRAP ~ 250 m row, 250 m ski, 10 burpees, 200 m run'),Wed:P('A Hinge ~ Deadlift ~ 4×4 @ RPE 8–9 | B1 ~ DB thrusters ~ 4×3, heavy | B2 Carry ~ Farmers carry ~ 3×50 m, heavier than race | C Rotation ~ Pallof press with step-out ~ 3×8 each side | Partner WOD ~ Mini doubles race (20 min cap) ~ 4 × 500 m together + ski, sled push, BBJ, wall balls'),Thu:P('Main ~ Broken threshold 3 × (800 m, 200 m jog, 400 m) ~ RPE 8–8.5, 2 min rest | Then ~ Air bike ~ 2 × 2 min @ RPE 8 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Back-half simulation ~ 5 × 1 km + BBJ 80 m, row 1000 m, farmers 200 m, lunges 100 m, 100 wall balls')},
+{Mon:P('A Hinge ~ Barbell deadlift ~ 3×5 @ RPE 6 | B Lunge ~ DB reverse lunge ~ 2×8, light | C Mobility ~ Hip mobility flow ~ 5 min | WOD ~ 10 min EMOM, easy ~ Odd: 12 wall balls · even: 200 m easy run'),Tue:P('A Push ~ Seated DB strict press ~ 3×8 @ RPE 6 | B1 Pull ~ Single-arm DB row ~ 3×10 each arm | B2 Pull ~ Sled pull ~ 3×15 m, light | WOD ~ 10 min AMRAP, easy ~ 10 cal row, 10 push-ups, 10 ring rows'),Wed:P('A Squat ~ Front squat ~ 3×5 @ RPE 6 | B Carry ~ Suitcase carry ~ 2×30 m each side | C Rotation ~ Side plank with reach-through ~ 2×8 each side | Partner WOD ~ 15 min, easy ~ 400 m run together + station technique; agree race splits'),Thu:P('Main ~ Machine ladder 1-2-3-2-1 min ~ RPE 7, equal rest | Then ~ Zone 2 jog ~ 8 min easy | Core ~ Mat Pilates ~ 10 min'),Sat:P('Test ~ Half-sim benchmark, for time ~ 8 × (500 m run + half station) at race effort | Record ~ Total time + 500 m splits ~ Race pace = average split × 2 + 10–15 s per km')},
+{Mon:P('A Squat ~ Back squat ~ 5×3 @ RPE 8 | B1 Power ~ Box jumps ~ 4×4 | B2 Lunge ~ Sandbag front-rack walking lunges ~ 3×25 m | C Hinge ~ Single-leg RDL ~ 3×8 each leg | WOD ~ Every 3 min × 5 ~ 300 m run @ race pace + 15 wall balls'),Tue:P('A Push ~ Push press ~ 5×3 @ RPE 8 | B1 Pull ~ Chest-supported row ~ 4×6 | B2 Push ~ DB bench press ~ 3×8 | C Pull ~ Compromised sled pull ~ 4 × (25 m sled pull + 200 m run) | WOD ~ Every 2:30 × 6 ~ 250 m row or ski @ race pace + 150 m run'),Wed:P('A Hinge ~ Deadlift ~ 5×3 @ RPE 8 | B1 Power ~ KB swings ~ 4×12, explosive | B2 Carry ~ Sandbag bear-hug carry ~ 3×40 m | C Rotation ~ Med ball rotational throw ~ 3×5 each side | Partner WOD ~ Doubles race pace (20 min cap) ~ 800 m together, row + lunges, 800 m, farmers + wall balls'),Thu:P('Main ~ 3 × 7 min continuous run ~ Race pace, 3 min rest | Then ~ SkiErg ~ 1 × 1000 m @ race pace | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Front-half sim at race pace ~ 5 × 1 km with ski, sled push, sled pull, BBJ | Goal ~ Every 1 km within 5 s of race pace ~ Including the one after the sled pull')},
+{Mon:P('A Hinge ~ Deadlift ~ 4×3 @ RPE 8–9 | B1 Power ~ Broad jumps ~ 4×3 | B2 Lunge ~ Bulgarian split squat ~ 3×6 each leg | C Core ~ Copenhagen plank ~ 3×20 s each side | WOD ~ 12 min AMRAP ~ 400 m @ race pace, 20 m sandbag lunges, 25 wall balls'),Tue:P('A Push ~ Bench press ~ 4×3 @ RPE 8–9 | B1 Pull ~ Weighted pull-ups ~ 4×3 | B2 Push ~ Half-kneeling landmine press ~ 3×6 each arm | C Pull ~ Heavy sled pull ~ 5×20 m | WOD ~ 12 min AMRAP ~ 300 m row, 200 m ski, 10 burpees, 50 m farmers carry'),Wed:P('A Squat ~ Back squat ~ 4×3 @ RPE 8–9 | B1 ~ DB thrusters ~ 3×3, heavy | B2 Carry ~ Farmers carry ~ 3×50 m @ race weight | C Rotation ~ Explosive landmine rotation ~ 3×6 each side | Partner WOD ~ 18 min YGIG ~ A runs 400 m @ race pace, B rows max metres'),Thu:P('Main ~ Ladder 1200-1000-800-600-400 m ~ Faster than race pace; beat week 5 | Then ~ Row ~ 2 × 250 m @ race pace | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Back-half sim at race pace ~ 1 km + 1000 m row · 1 km + 200 m farmers · 1 km + 100 m lunges · 1 km + 100 wall balls')},
+{Mon:P('A Squat ~ Back squat ~ 3×3 @ RPE 8 | B1 Power ~ Box jumps ~ 3×3 | B2 Lunge ~ DB step-ups ~ 3×8 each leg | C Core ~ Pallof press ~ 2×10 each side | WOD ~ Every 3 min × 4 ~ 400 m @ race pace + 20 wall balls'),Tue:P('A Push ~ Push press ~ 3×3 @ RPE 8 | B1 Pull ~ Pull-ups ~ 3×5 | B2 Push ~ DB bench press ~ 2×8 | C Pull ~ Sled pull ~ 4×25 m @ race weight | WOD ~ 3 RFT (12 min cap) ~ 300 m ski, 25 m sled pull, 200 m run'),Wed:P('A Hinge ~ Deadlift ~ 3×3 @ RPE 8 | B Carry ~ Sandbag bear-hug carry ~ 2×40 m | C Rotation ~ Med ball rotational throw ~ 3×5 each side | Partner WOD ~ Every 4 min × 4 ~ 400 m together, then 50 m sled push + 30 wall balls'),Thu:P('Main ~ 5 × 800 m run ~ Race pace, 90 s rest | Then ~ Air bike or BikeErg ~ 2 × 3:30 @ Zone 2/3 | Core ~ Mat Pilates ~ 12 min'),Sat:P('Main ~ Doubles race rehearsal ~ 8 × (500 m run together + full station split) | Practise ~ Transitions and calls ~ Sled pull in 10–15 m turns, row in 250 m turns')},
+{Mon:P('A Hinge ~ Barbell deadlift ~ 3×3 @ RPE 7 | B1 Power ~ Box jumps ~ 2×3 | B2 Lunge ~ DB reverse lunge ~ 2×6 each leg | WOD ~ 10 min EMOM ~ Odd: 12 wall balls · even: 200 m @ race pace'),Tue:P('A Push ~ Bench press ~ 3×3 @ RPE 7 | B1 Pull ~ Pull-ups ~ 2×5 | B2 Pull ~ Sled pull ~ 3×20 m @ race weight | WOD ~ 3 RFT (10 min cap) ~ 250 m row, 250 m ski, 200 m run'),Wed:P('A Squat ~ Back squat ~ 2×3 @ RPE 7 | B Carry ~ Farmers carry ~ 2×40 m @ race weight | C Rotation ~ Pallof press ~ 2×8 each side | Partner WOD ~ 15 min transitions ~ 3 × (400 m together, 25 m sled push, 25 m sled pull)'),Thu:P('Main ~ Shakeout 3 × (400 m run + 250 m ski) ~ Race pace, 90 s rest | Core ~ Mat Pilates ~ 10 min, light'),Sat:P('Main ~ Race-pace check + opener (R−5) ~ 10 min easy, then 4 × 1 km @ race pace, 2 min rest. Add 250 m row or ski if there\'s a gym | Check ~ How it felt ~ If hard, run race day 5 s/km slower'),Sun:P('Main ~ Zone 2 run (R−4) ~ 30 min easy | Then ~ Mobility ~ 10 min')},
+{Mon:P('Main ~ Partner rehearsal (R−3) ~ 2 rounds: 500 m run, 25 m sled push, 25 m sled pull, 250 m row @ RPE 6–7 | Plan ~ Confirm your split plan ~ Agree who takes which station'),Wed:P('Main ~ Shake-out (R−1) ~ 10 min easy jog, 4 × 20 s strides, mobility'),Thu:P('Race ~ HYROX ~ Total time | Runs ~ 1 km splits ~ Runs 1–2 easy, then race pace | Stations ~ Station times ~ Ski, sled push, sled pull, BBJ, row, farmers, lunges, wall balls')}
+];
+/* Simulation days: one line per run and station */
+(()=>{const ST={ski:['SkiErg','1000 m'],push:['Sled push','50 m'],pull:['Sled pull','50 m'],bbj:['Burpee broad jumps','80 m'],row:['Row','1000 m'],farm:['Farmers carry','200 m'],lunge:['Sandbag lunges','100 m'],wb:['Wall balls','100 reps']};
+ const HALF={ski:'500 m',push:'25 m',pull:'25 m',bbj:'40 m',row:'500 m',farm:'100 m',lunge:'50 m',wb:'50 reps'};
+ const ORDER=['ski','push','pull','bbj','row','farm','lunge','wb'];
+ // seq: list of station keys; run: distance text; half: use half distances; extra: trailing run after last station
+ const sim=(seq,run,note,half,trail,total)=>{const out=[];let n=1;
+  seq.forEach(k=>{out.push(['Run '+n++,run+' run',note]);out.push(['Station · '+ST[k][0],(half?HALF[k]:ST[k][1])+' '+ST[k][0],['ski','row'].includes(k)?'Smooth, steady pace':k==='bbj'?'Steady rhythm':'Race weight']);});
+  if(trail)out.push(['Run '+n,run+' run',note]);if(total)out.push(['Total','Total time',total]);return out};
+ TD[2].Sat=sim(ORDER,'500 m','Steady, smooth transitions',true,false,'Whole run-through');
+ TD[5].Sat=sim(['ski','push','pull'],'1 km','Race pace',false,true,'Stations 1–3 with runs');
+ TD[6].Sat=sim(['bbj','row','farm','lunge','wb'],'1 km','Race pace',false,false,'Stations 4–8 with runs');
+ TD[7].Sat=sim(ORDER,'500 m','Race effort',true,false,'Race pace = average 500 m split × 2, plus 10–15 s per km');
+ TD[8].Sat=sim(['ski','push','pull','bbj'],'1 km','Within 5 s of race pace',false,true,'Stations 1–4 with runs');
+ TD[9].Sat=sim(['row','farm','lunge','wb'],'1 km','Race pace',false,false,'Stations 5–8 with runs');
+ TD[10].Sat=sim(ORDER,'500 m','Together, race pace',false,false,'Full doubles rehearsal');
+ TD[12].Thu=sim(ORDER,'1 km','Runs 1–2 easy, then race pace',false,false,'Your race time');})();
+
+/* Split every session into one line per set, rep, round or movement */
+(()=>{
+ const clean=s=>s.replace(/^(Odd|even|Even|Min \d+|Round \d+|round \d+)[^:]*:\s*/,'').replace(/\s*\(.*?\)\s*$/,'').trim();
+ const moves=s=>s.split(/\s*[·,;]\s*|\s+\+\s+/).map(clean).filter(x=>x&&!/rest|^swap$|^then$/i.test(x)&&!/^(\d+ s|\d+ min) rest/.test(x));
+ const repsOf=d=>{let m=d.match(/^(\d+)\s*[×x]\s*(.+?)(?:\s*@.*|,.*)?$/);return m?[+m[1],m[2]]:null};
+ function split(day,parts,wi,dn){if(!parts||parts.some(p=>/^(Run \d|Station)/.test(p[0])))return parts;const out=[];
+  for(const p of parts){const [lab,ex,det]=p;
+   // main lift sets
+   if(/^A\b/.test(lab)){const m=det.match(/^(\d+)×(\d+(?:–\d+)?)/);if(m){for(let i=1;i<=+m[1];i++)out.push([lab+' · Set '+i,ex,m[2]+' reps'+(det.includes('@')?' '+det.slice(det.indexOf('@')).split(',')[0]:'')]);continue}}
+   {const m=det.match(/^(\d+) × \((.+)\)/);if(m&&!/^(Main|Then)$/.test(lab)&&!/WOD/.test(lab)){for(let r=1;r<=+m[1];r++)moves(m[2]).forEach(x=>out.push(['Round '+r,x,ex]));continue}}
+   // WODs
+   if(/WOD/.test(lab)){out.push([lab,ex,'Score: rounds + reps, or time']);for(const mv of moves(det))out.push(['Movement',mv.replace(/^then /,''),ex]);continue}
+   // run / machine intervals in "Main" with N × ...
+   if(/^(Main|Then)$/.test(lab)){
+    let m;
+    if(m=ex.match(/(?:Pyramid|Ladder)\s+([\d\-–]+)\s*m/)){m[1].split(/[-–]/).forEach((d,i)=>out.push(['Rep '+(i+1),d+' m run',det]));continue}
+    if(m=ex.match(/Machine ladder ([\d\-]+) min/)){m[1].split('-').forEach((d,i)=>out.push(['Rep '+(i+1),d+' min machine',det]));continue}
+    if(m=ex.match(/^(?:Broken threshold |Shakeout:? )?(\d+) × \((.+)\)$/)){const segs=m[2].split(/,\s*|\s*\+\s*/).filter(x=>!/jog$/.test(x)||/run/.test(x));for(let r=1;r<=+m[1];r++)segs.filter(x=>!/jog/.test(x)).forEach(x=>out.push(['Set '+r,/m$/.test(x.trim())?x.trim()+' run':x.trim(),det]));continue}
+    if(m=ex.match(/^Fartlek (\d+) × \((.+)\)$/)){for(let r=1;r<=+m[1];r++)out.push(['Rep '+r,m[2].split(',')[0],det]);continue}
+    if(m=ex.match(/^(\d+) × (.+)$/)){for(let r=1;r<=+m[1];r++)out.push(['Rep '+r,m[2],det]);continue}
+    if(m=ex.match(/^(\d+) rounds?(?: at Zone 2)?$/)||ex.match(/^(\d+) rounds: (.+)$/)){const n=+m[1],mv=moves(m[2]?m[2]+', '+det:det);for(let r=1;r<=n;r++)mv.forEach(x=>out.push(['Round '+r,x,'Time']));continue}
+    if(m=ex.match(/^(\d+) × \((.+)\)$/)){for(let r=1;r<=+m[1];r++)moves(m[2]).forEach(x=>out.push(['Round '+r,x,det]));continue}
+    const r2=repsOf(det);if(lab==='Then'&&r2){for(let r=1;r<=r2[0];r++)out.push(['Rep '+r,ex+' '+r2[1],det.replace(/^\d+\s*×\s*[^@,]+/,'').replace(/^\s*[@,]\s*/,'')||'']);continue}
+   }
+   out.push(p)}
+  return out}
+ TD.forEach((wk,wi)=>{for(const d in wk)wk[d]=split(d,wk[d],wi,d)});
+ const R=(n,list,det)=>{const o=[];for(let r=1;r<=n;r++)list.forEach(x=>o.push(['Round '+r,x,det||'Time']));return o};
+ const W=(lab,ex,moves)=>[[lab,ex,'Score: rounds + reps, or time'],...moves.map(m=>['Movement',m,ex])];
+ const rep=(wi,d,lab,arr)=>{const i=TD[wi][d].findIndex(p=>p[0]===lab);const j=TD[wi][d].findIndex((p,k)=>k>i&&p[0]!=='Movement');TD[wi][d].splice(i,(j<0?TD[wi][d].length:j)-i,...arr)};
+ TD[4].Sat=[['Round 1','1 km run @ race pace','Time'],['Round 1','50 m sled push','Time'],['Round 2','1 km run @ race pace','Time'],['Round 2','40 m burpee broad jumps','Time'],['Round 3','1 km run @ race pace','Time'],['Round 3','500 m row','Time'],['Round 4','1 km run @ race pace','Time'],['Round 4','50 m sandbag lunges','Time'],['Round 5','1 km run @ race pace','Time'],['Round 5','30 wall balls','Time']];
+ rep(6,'Wed','Partner WOD',W('Partner WOD','Mini doubles race (20 min cap)',['500 m run together','1000 m ski (split)','500 m run together','50 m sled push (split)','500 m run together','80 m burpee broad jumps (split)','500 m run together','100 wall balls (split)']));
+ rep(8,'Wed','Partner WOD',W('Partner WOD','Doubles race pace (20 min cap)',['800 m run together','1000 m row (split)','100 m sandbag lunges (split)','800 m run together','200 m farmers carry (100 m each)','50 wall balls (split)']));
+ rep(7,'Wed','Partner WOD',W('Partner WOD','15 min, easy',['400 m run together','Station technique: ski, sled pull, row']));
+ rep(11,'Wed','Partner WOD',[['Partner WOD','15 min transitions','Score: time'],...R(3,['400 m run together','25 m sled push','25 m sled pull'],'RPE 7, rehearse handovers')]);
+ TD[11].Sat=[['Warm-up','10 min easy jog','Then race-pace efforts'],...R(4,['1 km run @ race pace','250 m row or ski (if you have a gym)'],'2 min rest between rounds'),['Check','How it felt','If hard, run race day 5 s/km slower']];
+ TD[12].Mon=[...R(2,['500 m run','25 m sled push','25 m sled pull','250 m row'],'RPE 6–7'),['Plan','Confirm your split plan','Agree who takes which station']];
+ TD[12].Wed=[['Main','10 min easy jog','Shake-out (R−1)'],['Then','4 × 20 s strides','Relaxed and quick'],['Finish','Mobility','5–10 min']];
+})();
+
+/* Built-in recipes. Each serves 4 portions (about 2 adults + 2 kids + 1 spare lunch).
+   Ingredient: "qty|unit|name|cat"  cat: M meat, V fruit & veg, D dairy & eggs, O other, P pantry staple */
+const ING=a=>a.map(x=>{const [q,u,n,c]=x.split('|');return {q:+q,u,n,c}});
+const BUILTIN=[
+{id:'satay',k:'dinner',n:'Satay chicken thigh traybake',t:'Chicken · Mingle',s:4,i:ING(['800|g|chicken thighs|M','1|sachet|Mingle Satay recipe base|O','3|tbsp|natural peanut butter|P','1|tbsp|salt-reduced soy|P','200|ml|light coconut cream|O','0.5||lime|V','600|g|sweet potato|V','1||red onion|V','1|head|broccoli|V']),m:['Toss the chicken with half the Satay sachet and a little oil.','Roast chicken on one tray and cubed sweet potato and onion on another, 200°C for 30 to 35 minutes. Add broccoli for the last 12 minutes.','Whisk the rest of the sachet with peanut butter, soy, coconut cream and lime; simmer 5 minutes and pour over at the table.']},
+{id:'bolognese',k:'dinner',n:'Beef and hidden-veg bolognese',t:'Mince · pasta',s:4,i:ING(['750|g|beef mince|M','1||onion|V','1||carrot|V','1||zucchini|V','2|cloves|garlic|V','700|g|passata|O','1|tbsp|tomato paste|O','1|tsp|dried oregano|P','250|g|spaghetti|O','0.5||cos lettuce|V','1||cucumber|V','125|g|cherry tomatoes|V']),m:['Grate the onion, carrot and zucchini. Brown the mince, add the veg and garlic and cook 5 minutes.','Add passata, paste and oregano; simmer 30 minutes.','Serve over spaghetti with a garden salad.']},
+{id:'steakgreek',k:'dinner',n:'Rump steak, crispy potatoes, Greek salad',t:'Steak',s:4,i:ING(['750|g|rump steak|M','1|kg|baby potatoes|V','2||Lebanese cucumbers|V','4||tomatoes|V','1||capsicum|V','0.5||red onion|V','150|g|feta|D','1||lemon|V']),m:['Parboil halved potatoes 10 minutes, then roast or air-fry until crisp.','Pan-fry steak 3 to 4 minutes a side; rest 5 minutes and slice.','Toss the salad with olive oil and lemon.']},
+{id:'panko',k:'dinner',n:'Panko-crumbed chicken thighs, roast veg, salad',t:'Chicken',s:4,i:ING(['800|g|chicken thighs|M','0.5|cup|flour|P','2||eggs|D','1.5|cup|panko crumbs|O','0.25|cup|grated parmesan|D','600|g|baby potatoes|V','400|g|pumpkin|V','2||carrots|V','1||zucchini|V','1||red onion|V','0.5||cos lettuce|V','1||cucumber|V','125|g|cherry tomatoes|V']),m:['Roast chopped veg in a little oil, 200°C for 40 minutes.','Flatten the chicken and crumb it (flour, egg, panko mixed with parmesan). Spray with oil and bake on a rack at 200°C for 20 to 25 minutes, or air-fry 12 to 15 minutes.','Serve with a garden salad.']},
+{id:'fajitas',k:'dinner',n:'Chicken thigh fajitas with corn salsa',t:'Chicken · Mingle',s:4,i:ING(['800|g|chicken thighs|M','2||capsicums|V','1||onion|V','1|sachet|Mingle Fajita recipe base|O','8||wholemeal tortillas|O','1|can|corn kernels|O','2||tomatoes|V','1|bunch|coriander|V','1||lime|V','1||avocado|V','100|g|grated cheese|D','100|g|Greek yoghurt|D']),m:['Slice chicken into strips and toss in the seasoning; pan-fry 6 to 8 minutes. Add sliced capsicum and onion for 4 minutes.','Mix corn, diced tomato, coriander and lime for the salsa.','Serve everything in bowls to build at the table.']},
+{id:'meatballs',k:'dinner',n:'Pork and veg meatballs, spaghetti, salad',t:'Pork · pasta',s:4,i:ING(['750|g|pork mince|M','1||zucchini|V','1||carrot|V','1||egg|D','0.5|cup|breadcrumbs|O','0.25|cup|grated parmesan|D','1|cloves|garlic|V','700|g|passata|O','1||onion|V','1|tsp|Italian herbs|P','250|g|spaghetti|O','0.5||cos lettuce|V','1||cucumber|V','125|g|cherry tomatoes|V']),m:['Grate zucchini and carrot and squeeze dry. Mix with mince, egg, crumbs, parmesan and garlic; roll about 20 meatballs.','Bake on a lined tray at 200°C for 20 minutes.','Soften diced onion, add passata and herbs, simmer 10 minutes, add meatballs for 10 minutes more. Serve over spaghetti with salad.']},
+{id:'butterchicken',k:'dinner',n:'Mild butter chicken, rice, green beans',t:'Chicken · Mingle',s:4,i:ING(['800|g|chicken thighs|M','1||onion|V','1|sachet|Mingle Butter Chicken recipe base|O','350|g|passata|O','270|ml|light coconut milk|O','150|g|cauliflower|V','0.5|cup|frozen peas|P','1|cup|basmati rice|P','200|g|green beans|V']),m:['Soften diced onion 5 minutes. Add diced chicken and brown lightly.','Stir in the sachet, then passata, coconut milk and cauliflower. Simmer 20 minutes, adding peas for the last 5.','Serve over rice with steamed beans.']},
+{id:'tacos',k:'dinner',n:'Beef tacos with salad toppings',t:'Mince',s:4,i:ING(['750|g|beef mince|M','2|tbsp|taco spice|P','1|can|brown lentils|O','8||taco shells|O','0.5||cos lettuce|V','2||tomatoes|V','2||carrots|V','100|g|grated cheese|D','100|g|Greek yoghurt|D']),m:['Brown mince, add spice, ½ cup water and drained lentils; simmer 5 minutes.','Grate carrot, shred lettuce, dice tomato.','Build tacos at the table.']},
+{id:'steakwedges',k:'dinner',n:'Steak, sweet potato wedges, garden salad',t:'Steak',s:4,i:ING(['750|g|rump steak|M','1|kg|sweet potato|V','0.5||cos lettuce|V','1||cucumber|V','125|g|cherry tomatoes|V','1||carrot|V']),m:['Roast oiled wedges 200°C for 30 minutes.','Cook steak 3 to 4 minutes a side; rest and slice.','Toss a garden salad with balsamic.']},
+{id:'tuscan',k:'dinner',n:'Tuscan-seasoned chicken thighs, roast veg, greens',t:'Chicken · Mingle',s:4,i:ING(['800|g|chicken thighs|M','1|tbsp|Mingle Tuscan Chicken seasoning|O','1||lemon|V','600|g|pumpkin|V','2||zucchini|V','1||capsicum|V','1||red onion|V','600|g|baby potatoes|V','2|bunches|broccolini|V']),m:['Toss chicken in the seasoning, lemon juice and a little oil.','Roast veg and potatoes 200°C for 35 minutes, with chicken on top for the last 25.','Steam the broccolini.']},
+{id:'cottagepie',k:'dinner',n:'Beef and veg cottage pie, steamed veg',t:'Mince',s:4,i:ING(['750|g|beef mince|M','1||onion|V','3||carrots|V','1||celery stick|V','0.5|cup|frozen peas|P','1|tbsp|tomato paste|O','1|tbsp|Worcestershire sauce|O','1|cup|salt-reduced beef stock|P','1|tbsp|cornflour|P','750|g|potatoes|V','250|g|sweet potato|V','0.5|cup|grated cheese|D','200|g|green beans|V']),m:['Brown mince, add diced onion, 1 carrot and celery and cook 5 minutes.','Add paste, Worcestershire and stock; simmer 20 minutes, thicken with cornflour and stir in peas.','Top with potato and sweet potato mash and cheese; bake 200°C for 25 minutes. Serve with steamed beans and carrots.']},
+{id:'porkroast',k:'dinner',n:'Roast pork loin, roast veg, broccoli',t:'Pork',s:4,i:ING(['1.1|kg|boneless pork loin roast|M','600|g|potatoes|V','400|g|pumpkin|V','2||carrots|V','1|head|broccoli|V','1|jar|apple sauce|O']),m:['Score and salt the skin. Roast 240°C for 20 minutes, then 180°C for about 50 to 70 minutes (internal 70°C).','Roast the veg alongside for the last 50 minutes.','Rest the pork 10 minutes, carve and serve with steamed broccoli and apple sauce.']},
+{id:'carbonara',k:'dinner',n:'Chicken carbonara, garden salad',t:'Chicken · pasta',s:4,i:ING(['800|g|chicken thighs|M','200|g|short-cut bacon|M','2|cloves|garlic|V','1|cup|frozen peas|P','500|g|spaghetti|O','3||eggs|D','1|cup|grated parmesan|D','0.5||cos lettuce|V','1||cucumber|V','125|g|cherry tomatoes|V']),m:['Cook spaghetti, adding peas for the last 2 minutes. Save 1 cup of pasta water.','Pan-fry sliced chicken and bacon 8 to 10 minutes; add garlic for 1 minute.','Off the heat, toss pasta with chicken, then the whisked eggs and parmesan, adding pasta water until creamy. Serve with salad.']},
+{id:'steakpear',k:'dinner',n:'Steak, roast pumpkin, rocket and pear salad',t:'Steak',s:4,i:ING(['750|g|rump steak|M','800|g|pumpkin|V','500|g|baby potatoes|V','120|g|rocket|V','2||pears|V','40|g|parmesan|D']),m:['Roast pumpkin and potatoes 200°C for 30 minutes.','Cook steak 3 to 4 minutes a side; rest and slice.','Toss rocket, sliced pear and shaved parmesan with balsamic.']},
+{id:'friedrice',k:'dinner',n:'Pork and veg fried rice, cucumber salad',t:'Pork',s:4,i:ING(['800|g|pork mince|M','2|cloves|garlic|V','1|knob|ginger|V','3||eggs|D','500|g|frozen mixed veg|O','1|bunch|spring onions|V','2|cup|rice (cooked ahead and chilled)|P','3|tbsp|salt-reduced soy|P','2||cucumbers|V','1||carrot|V','1|tbsp|sesame seeds|O']),m:['Scramble the eggs in a hot wok and set aside.','Stir-fry the mince, then garlic, ginger and frozen veg for 3 minutes.','Add cold rice, soy, egg and spring onion. Serve with cucumber and carrot ribbons in rice vinegar.']},
+{id:'tacobowls',k:'dinner',n:'Chicken taco bowls',t:'Chicken · Mingle',s:4,i:ING(['800|g|chicken thighs|M','1|sachet|Mingle Fajita recipe base|O','1|can|black beans|O','1|cup|rice|P','0.5||cos lettuce|V','3||tomatoes|V','1||cucumber|V','1|can|corn kernels|O','100|g|grated cheese|D','1||avocado|V','100|g|Greek yoghurt|D','0.5|jar|salsa|O']),m:['Toss diced chicken in the seasoning and pan-fry 8 minutes. Add beans and ½ cup water; simmer 5 minutes.','Cook rice and chop the toppings.','Build bowls at the table.']},
+{id:'stroganoff',k:'dinner',n:'Beef stroganoff, mash, green beans',t:'Steak · Mingle',s:4,i:ING(['800|g|rump steak|M','250|g|mushrooms|V','1||onion|V','1|sachet|Mingle Stroganoff recipe base|O','1|cup|salt-reduced beef stock|P','150|ml|light sour cream|D','750|g|potatoes|V','200|g|green beans|V']),m:['Sear thin strips of beef in batches, 1 to 2 minutes; set aside.','Soften onion and mushrooms, stir in the sachet and stock and simmer 5 minutes.','Return the beef, take off the heat and stir through sour cream. Serve over mash with beans.']},
+{id:'stirfry',k:'dinner',n:'Pork and veg stir-fry, hokkien noodles',t:'Pork',s:4,i:ING(['800|g|pork stir-fry strips|M','1|head|broccoli|V','1||capsicum|V','150|g|snow peas|V','1||carrot|V','2|tbsp|oyster sauce|O','3|tbsp|salt-reduced soy|P','1|tbsp|honey|P','2|cloves|garlic|V','1|knob|ginger|V','880|g|hokkien noodles|O']),m:['Stir-fry pork in batches in a hot wok; set aside.','Stir-fry veg 3 minutes with garlic and ginger.','Add noodles, pork, soy, oyster sauce and honey and toss 2 minutes.']},
+{id:'burgers',k:'dinner',n:'Homemade beef burgers, oven chips, salad',t:'Mince',s:4,i:ING(['800|g|beef mince|M','1||egg|D','0.5|cup|breadcrumbs|O','1||onion|V','4||wholemeal burger buns|O','0.5||cos lettuce|V','2||tomatoes|V','1|can|sliced beetroot|O','4||cheese slices|D','1|kg|potatoes|V']),m:['Mix mince, egg, crumbs and grated onion; shape 5 patties.','Cut potatoes into chips, toss in a little oil and bake 220°C for 30 minutes.','Pan-fry or barbecue patties 4 to 5 minutes a side. Build burgers at the table.']},
+{id:'roastchicken',k:'dinner',n:'Roast chicken thighs, roast veg, peas, gravy',t:'Chicken',s:4,i:ING(['1.2|kg|bone-in chicken thighs|M','1|kg|potatoes|V','600|g|pumpkin|V','3||carrots|V','2|cup|frozen peas|P','1|packet|gravy mix|O']),m:['Roast chopped veg 200°C for 45 minutes.','Add the chicken for the last 35 minutes.','Cook peas and make gravy.']},
+{id:'greekbowls',k:'lunch',n:'Greek chicken quinoa bowls',t:'Lunch prep',s:4,i:ING(['600|g|chicken thighs|M','1||lemon|V','1||capsicum|V','1||zucchini|V','1||red onion|V','1.25|cup|quinoa|O','1|can|chickpeas|O','1||cucumber|V','125|g|cherry tomatoes|V','100|g|feta|D','200|g|Greek yoghurt|D']),m:['Marinate chicken in lemon, garlic and oregano; bake 200°C for 25 minutes with the capsicum, zucchini and onion.','Cook the quinoa; drain the chickpeas.','Box with cucumber, tomatoes and feta; tzatziki in a small pot.']},
+{id:'burritobowls',k:'lunch',n:'Beef burrito bowls',t:'Lunch prep',s:4,i:ING(['500|g|lean beef mince|M','1|can|black beans|O','1.25|cup|brown rice|P','0.5|can|corn kernels|O','1||capsicum|V','100|g|grated cheese|D','0.5|jar|salsa|O','0.5||cos lettuce|V']),m:['Brown the mince with taco spice, add beans and ½ cup water; simmer 5 minutes.','Cook the rice.','Box with corn, capsicum and cheese; lettuce and salsa packed separately.']},
+{id:'noodlesalad',k:'lunch',n:'Asian pork noodle salad',t:'Lunch prep',s:4,i:ING(['600|g|lean pork mince|M','250|g|frozen shelled edamame|O','270|g|soba noodles|O','0.25||red cabbage|V','1||carrot|V','1||cucumber|V','1||capsicum|V','1||lime|V']),m:['Stir-fry mince with garlic, ginger and soy.','Cook soba, rinse cold and toss with a little sesame oil.','Box with shredded veg and edamame; soy, rice vinegar, honey and lime dressing in a pot.']},
+{id:'steaksalad',k:'lunch',n:'Steak and roast sweet potato salad',t:'Lunch prep',s:4,i:ING(['600|g|rump steak|M','800|g|sweet potato|V','1|can|chickpeas|O','100|g|feta|D','125|g|cherry tomatoes|V','120|g|baby spinach|V']),m:['Roast cubed sweet potato and chickpeas 200°C for 30 minutes.','Sear steak 3 to 4 minutes a side, rest and slice.','Box with feta and tomatoes; spinach and balsamic packed separately.']},
+{id:'satayboodles',k:'lunch',n:'Satay chicken noodle bowls',t:'Lunch prep · Mingle',s:4,i:ING(['600|g|chicken thighs|M','1|sachet|Mingle Satay recipe base|O','3|tbsp|natural peanut butter|P','200|ml|light coconut cream|O','270|g|rice noodles|O','1|head|broccoli|V','1||capsicum|V','1||carrot|V','150|g|snow peas|V','1||lime|V']),m:['Toss diced chicken in half the sachet and stir-fry 8 minutes.','Whisk the rest of the sachet with peanut butter and coconut cream; simmer 3 minutes.','Cook noodles, steam broccoli and snow peas, slice capsicum and carrot. Box everything with sauce in a pot and a lime wedge.']},
+{id:'butterbowls',k:'lunch',n:'Butter chicken rice bowls',t:'Lunch prep · Mingle',s:4,i:ING(['600|g|chicken thighs|M','1|sachet|Mingle Butter Chicken recipe base|O','350|g|passata|O','200|ml|light coconut milk|O','1.25|cup|basmati rice|P','300|g|green beans|V','150|g|cauliflower|V','200|g|Greek yoghurt|D','1||cucumber|V']),m:['Brown diced chicken, stir in the sachet, passata, coconut milk and cauliflower; simmer 20 minutes.','Cook rice and steam green beans.','Box curry with rice and beans; cucumber yoghurt in a small pot. Freezes well.']},
+{id:'teriyaki',k:'lunch',n:'Teriyaki chicken rice bowls',t:'Lunch prep',s:4,i:ING(['600|g|chicken thighs|M','3|tbsp|salt-reduced soy|P','2|tbsp|honey|P','1|knob|ginger|V','2|cloves|garlic|V','1.25|cup|brown rice|P','250|g|frozen shelled edamame|O','1||carrot|V','1||cucumber|V','1|head|broccoli|V','1|tbsp|sesame seeds|O']),m:['Simmer soy, honey, ginger and garlic until sticky; toss with chicken and bake 200°C for 25 minutes.','Cook rice and edamame; steam broccoli.','Box with ribbons of carrot and cucumber and a sprinkle of sesame seeds.']},
+{id:'tunapasta',k:'lunch',n:'Tuna, pesto and veg pasta salad',t:'Lunch prep',s:4,i:ING(['4|can|tuna in springwater (95 g)|O','250|g|wholemeal pasta|O','3|tbsp|basil pesto|O','1|can|cannellini beans|O','125|g|cherry tomatoes|V','1||cucumber|V','60|g|baby spinach|V','100|g|feta|D','1||lemon|V']),m:['Cook pasta, rinse cold and toss with pesto and lemon juice.','Mix in drained tuna, beans, halved tomatoes, diced cucumber and spinach.','Box with crumbled feta. Best eaten cold.']}
+];
+const MENUS={
+A:{d:{Mon:'satay',Tue:'L',Wed:'bolognese',Thu:'L',Fri:'steakgreek',Sat:'panko',Sun:'fajitas'},lp:'greekbowls'},
+B:{d:{Mon:'meatballs',Tue:'L',Wed:'butterchicken',Thu:'L',Fri:'tacos',Sat:'steakwedges',Sun:'tuscan'},lp:'burritobowls'},
+C:{d:{Mon:'cottagepie',Tue:'L',Wed:'porkroast',Thu:'L',Fri:'carbonara',Sat:'steakpear',Sun:'friedrice'},lp:'noodlesalad'},
+D:{d:{Mon:'tacobowls',Tue:'L',Wed:'stroganoff',Thu:'L',Fri:'stirfry',Sat:'burgers',Sun:'roastchicken'},lp:'steaksalad'}};
+
+const LITE=!!window.__LITE,GH=!!window.__GH,MASTER='https://claude.ai/artifact/EixVtoz996wyEgkYJnAG5x',LITEURL=window.__LITEURL||'';
+{
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=ymd(new Date());
+const dateOf=(wi,i)=>{const [y,mo,da]=WEEKS[wi].start.split('-').map(Number);return new Date(y,mo-1,da+i)};
+const short=dt=>dt.getDate()+' '+dt.toLocaleString('en-AU',{month:'short'});
+const nice=s=>{const [y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return dt.toLocaleString('en-AU',{weekday:'short'})+' '+short(dt)};
+
+/* ---------- shared constants ---------- */
+
+const FREE={Fri:'Rest day: about 30–40 g protein, 40–50 g carbs, 2 cups veg',Sat:'After your hardest session: about 35–40 g protein, 60–80 g carbs, some veg',Sun:'Rest day: about 30–40 g protein, 40–50 g carbs, 2 cups veg'};
+const FUELD={Mon:'Prepped lunch',Tue:'Prepped lunch',Wed:'Prepped lunch',Thu:'Prepped lunch',Fri:'Rest day: top up carbs for Saturday',Sat:'Carbs at breakfast; biggest dinner plate of the week',Sun:'Rest; lunch-prep day'};
+const QUOTES=["Strong mums raise kids who know what strong looks like.", "You don't find time to train. You make it, one early alarm at a time.", "Sweat now, school pick-up later. You can do both.", "Your kids are watching. Show them that hard things are doable.", "Progress, not perfection. Every rep counts, even the messy ones.", "She believed she could, so she laced up and did.", "Rest is part of the plan, not a break from it.", "Strong is a feeling before it's a number.", "The hardest part of the session is the first step out the door.", "You are allowed to be both a work in progress and proud of how far you've come.", "Fuel well, sleep well, train well. Repeat.", "Some days you crush it. Some days you just show up. Both count.", "Burpees are temporary. Pride is forever.", "A tired mum who trained is still a mum who trained.", "Lift heavy things. Carry your groceries in one trip.", "The finish line is just the start of a new story.", "Be the woman who decided to start.", "Breathe. Your legs are stronger than your doubts.", "Lunch packed, session done, kids fed. Superpowers confirmed.", "Doubles means two of you, but the grit is all yours.", "Wall balls build character. So do school lunches.", "Discipline is doing it on the days it's hard to feel motivated.", "Your body has carried a lot. Now watch what it can carry on a sled.", "Fitness isn't about being better than anyone else. It's about being better than you were.", "Small wins every day add up to race-day confidence.", "Make the time. Take up space. Get stronger.", "Mum life is a HYROX in itself. You've been training for years.", "You're not starting over. You're starting stronger.", "One more rep. One more round. One more reason to be proud.", "Good food, hard work, and a bit of chaos. That's the recipe."];
+let qi=Math.abs([...today].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7))%QUOTES.length;
+const PALS=[['berry','Berry','#c2185b','#8e5bb5'],['ocean','Ocean','#0b6e99','#1f8a70'],['sage','Sage','#3f7d5a','#b5835a'],['sunset','Sunset','#d9480f','#e0a100'],['lavender','Lavender','#6f4bb2','#d0679d'],['slate','Slate','#334155','#0ea5a4']];
+const CATS={M:'Meat',V:'Fruit and veg',D:'Dairy and eggs',O:'Other',P:'Pantry (check you have)'};
+
+/* ---------- state ---------- */
+let cur=0;WEEKS.forEach((w,i)=>{if(today>=w.start)cur=i});
+const sw=store.get('mp-week');if(sw!=null&&WEEKS[sw])cur=sw;
+let tab=store.get('mp-tab')||'week';
+let DB=null,UID=null,AS=null,USER=null,OWNER=false,READY=false;
+const LOGS=store.get('mp-logs')||{};
+const DEFSET={start:'2027-01-04',rem:[],races:[],a:2,kd:2,sp:1,lb:4,hol:[],notes:{},wn:{},name:'',pal:'berry',onb:false};
+let SET=Object.assign({},DEFSET,store.get('mp-set')||{});
+const PLANS=store.get('mp-plans')||{};
+let SHARED=[];let PHOTOS={};
+const cover=rid=>{const a=PHOTOS[rid];return a&&a.length?a[a.length-1]:null};
+const img=(aid,alt,cls)=>`<img class="${cls}" src="/_blob/${encodeURIComponent(aid)}" alt="${esc(alt)}" loading="lazy">`;
+const openSet=new Set(),timers={};
+
+/* ---------- persistence ---------- */
+const setPath=()=>OWNER?'ownerdata/settings':'data/users/'+UID+'/settings';
+function saveDoc(path,obj,stId){clearTimeout(timers[path]);const st=stId&&$(stId);if(st)st.textContent='Saving…';
+ timers[path]=setTimeout(async()=>{if(DB&&UID){try{await DB.doc(path).set(JSON.parse(JSON.stringify(obj)));if(st)st.textContent='Saved'}catch(e){if(st)st.textContent='Saved on this device only'}}else if(st)st.textContent='Saved on this device only'},700)}
+function saveSet(){store.set('mp-set',SET);if(READY)saveDoc(setPath(),Object.assign({},SET,{k:'settings'}))}
+function savePlan(w){store.set('mp-plans',PLANS);if(READY)saveDoc('data/users/'+UID+'/plan-w'+w,Object.assign({k:'plan-w'+w},PLANS['w'+w]))}
+function saveLog(k){store.set('mp-logs',LOGS);saveDoc('data/users/'+UID+'/log-'+k,LOGS[k],'st-'+k)}
+
+/* ---------- theme + name ---------- */
+function applyTheme(){document.documentElement.dataset.pal=SET.pal||'berry';
+ const t=SET.name?SET.name+'’s Race Ready HQ':'Race Ready HQ';$('apptitle').textContent=t;document.title=t}
+
+/* ---------- recipes ---------- */
+const allR=()=>BUILTIN.concat(SHARED);
+function saveMine(){try{localStorage.setItem('mp-myrec',JSON.stringify(SHARED.filter(r=>r.by==='local')))}catch(e){}}
+const RX=id=>allR().find(r=>r.id===id);
+const dinnersList=()=>allR().filter(r=>r.k==='dinner');
+const lunchList=()=>allR().filter(r=>r.k==='lunch');
+
+/* ---------- holidays + notes ---------- */
+function holFor(ds){return (SET.hol||[]).find(h=>ds>=h.f&&ds<=h.t)}
+const addD=(ds,n)=>{const [y,m,d]=ds.split('-').map(Number);return ymd(new Date(y,m-1,d+n))};
+const raceLabel=r=>(r.n||'HYROX')+(r.v?' · '+r.v:'');
+function raceNote(ds){for(const r of SET.races||[]){if(ds===r.d)return ['race','🏁 HYROX DAY',raceLabel(r)+(r.g?'. Goal: beat '+r.g:'')+'. Breakfast 2–3 hours before your wave. Runs 1–2 easy, then race pace. Go get it!'];if(ds===addD(r.d,-1))return ['note','Carb-load day 2 · race eve','A familiar dinner you know sits well. Pack your race bag and check your wave time.'];if(ds===addD(r.d,-2))return ['note','Carb-load day 1','Extra carbs at every meal (rice, pasta, bread, potato), a little less salad and fibre.']}return null}
+const nextRace=()=>(SET.races||[]).filter(r=>r.d>=today).sort((a,b)=>a.d.localeCompare(b.d))[0];
+function noteFor(dt){const ds=ymd(dt);const rn=raceNote(ds);if(rn)return rn;if(SET.notes&&SET.notes[ds])return SET.notes[ds];const h=holFor(ds);return h?['away',h.l||'On holidays','Holiday: choose your dinner in the Meal plan and your workout in Training.']:null}
+const isAway=dt=>{const n=noteFor(dt);return n&&n[0]==='away'};
+function banner(wi=cur){const out=[];const w=WEEKS[wi];{const s0=w.start,e0=ymd(dateOf(wi,6));for(const r of SET.races||[])if(r.d>=s0&&r.d<=e0)out.push(`🏁 HYROX day: ${raceLabel(r)} on ${nice(r.d)}. Carb-load the two days before.`)}
+ if(SET.wn&&SET.wn[wi])out.push(SET.wn[wi]);else{const s=w.start,e=ymd(dateOf(wi,6)),ns=ymd(dateOf(wi,7)),ne=ymd(dateOf(wi,13));
+  for(const h of SET.hol||[]){if(h.f<=e&&h.t>=s)out.push(`${h.l||'Holidays'} ${nice(h.f)} to ${nice(h.t)}: choose in the Meal plan whether you'll cook those dinners or eat out. Anything marked Away drops off your shopping list.`);else if(h.f<=ne&&h.t>=ns)out.push(`${h.l||'Holidays'} next week (${nice(h.f)} to ${nice(h.t)}): check gym access and plan meals.`)}}
+ return out.length?`<div class="heads"><strong>Heads up</strong>${out.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}
+const chip=n=>n?`<span class="chip ${n[0]}">${esc(n[1])}</span>`:'';
+
+/* ---------- plan model ---------- */
+function planOf(wi){const w=WEEKS[wi],base=MENUS[w.m],p=PLANS['w'+w.w]||{};return {d:Object.assign({},base.d,p.d||{}),lp:p.lp!==undefined?p.lp:base.lp,set:p.d||{}}}
+function val(wi,i){const p=planOf(wi),d=DAYS[i];if(p.set[d]!==undefined)return p.set[d];return p.d[d]}
+function srcOf(wi,i){for(let j=i;j>=0;j--){const v=val(wi,j);if(v==='L')continue;return RX(v)?j:-1}return -1}
+function nights(wi,i){let n=1;for(let j=i+1;j<7&&val(wi,j)==='L';j++)n++;return n}
+const hh=()=>(+SET.a||0)+0.5*(+SET.kd||0);
+const scaleFor=(wi,i,r)=>nights(wi,i)*(hh()+(+SET.sp||0))/(r.s||4);
+function dlabel(wi,i){const v=val(wi,i);if(v==='away')return ['Away','No dinner at home'];if(v==='free')return ['Eat out or free night',''];if(v==='none'||!v)return ['Nothing planned',''];
+ if(v==='L'){const j=srcOf(wi,i);return j<0?['Leftovers','Nothing cooked to reheat: pick a dinner']:[RX(val(wi,j)).n,'Leftovers from '+DAYS[j]+': reheat, fresh sides']}
+ const r=RX(v);if(!r)return ['Recipe not found','Pick another'];const n=nights(wi,i);return [r.n,n>1?`Cook for ${n} nights${+SET.sp?' + spare lunches':''}`:`One night${+SET.sp?', plus a spare serve':''}`]}
+
+/* ---------- amounts ---------- */
+const FR={0.25:'¼',0.5:'½',0.75:'¾'};
+function amt(q,u){if(u==='kg'){q*=1000;u='g'}if(u==='l'){q*=1000;u='ml'}
+ if(u==='g'||u==='ml'){q=q>=100?Math.round(q/50)*50:Math.max(10,Math.round(q/10)*10);if(q>=1000)return (Math.round(q/100)/10)+(u==='g'?' kg':' L');return q+' '+u}
+ if(['cup','tbsp','tsp'].includes(u)){const x=Math.max(0.25,Math.round(q*4)/4),w=Math.floor(x),f=x-w;return (w?w:'')+(FR[f]||'')+' '+u}
+ if(q<1){const x=Math.max(0.25,Math.round(q*4)/4);return (x>=1?'1':(FR[x]||'½'))+(u?' '+u:'')}
+ return Math.ceil(q-0.01)+(u?' '+u:'')}
+const ingLine=(g,sc)=>`${amt(g.q*sc,g.u)} ${g.n}`;
+function recipeHTML(r,sc,note){return `${note?`<p class="fine">${esc(note)}</p>`:''}<h3>You'll need</h3><ul>${r.i.map(g=>`<li>${esc(ingLine(g,sc))}</li>`).join('')}</ul><h3>Method</h3><ol>${r.m.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`}
+
+/* ---------- header ---------- */
+function weeks(){$('weeks').innerHTML=WEEKS.map((w,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===cur}">${w.w==='Race'?'Race':'Wk '+w.w}</button>`).join('')}
+function phase(){const w=WEEKS[cur];$('phase').innerHTML=`<b>${w.w==='Race'?'Race week':'Week '+w.w} · ${w.d}</b><span><strong>Training phase:</strong> ${esc(w.ph)}</span>`}
+
+/* ---------- overview ---------- */
+let START,END;
+const mon=ds=>{const [y,m,d]=ds.split('-').map(Number),dt=new Date(y,m-1,d);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));return ymd(dt)};
+function applyStart(){const s0=mon(SET.start||DEFSET.start);WEEKS.forEach((w,i)=>{w.start=addD(s0,7*i);const a=dateOf(i,0),b=dateOf(i,w.w==='Race'?6:5),mo=x=>x.toLocaleString('en-AU',{month:'short'});w.d=a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${mo(b)}`:`${a.getDate()} ${mo(a)}–${b.getDate()} ${mo(b)}`});
+ START=WEEKS[0].start;END=ymd(dateOf(WEEKS.length-1,6));const e=dateOf(WEEKS.length-1,6);
+ $('dates').textContent=`Train hard. Eat well. Show up race ready. · ${short(dateOf(0,0))} to ${short(e)} ${e.getFullYear()}`}
+applyStart();
+cur=0;WEEKS.forEach((w,i)=>{if(today>=w.start)cur=i});{const sw2=store.get('mp-week');if(sw2!=null&&WEEKS[sw2])cur=sw2}
+let ovDs=today<START?START:today>END?END:today;
+function restart(){applyStart();cur=0;WEEKS.forEach((w,i)=>{if(today>=w.start)cur=i});ovDs=today<START?START:today>END?END:today;store.set('mp-week',cur);render()}
+function posOf(ds){let wi=0;WEEKS.forEach((w,k)=>{if(ds>=w.start)wi=k});const [y,m,d]=ds.split('-').map(Number),[y0,m0,d0]=WEEKS[wi].start.split('-').map(Number);return [wi,Math.round((new Date(y,m-1,d)-new Date(y0,m0-1,d0))/864e5)]}
+function lunchFor(wi,i){const p=planOf(wi),lp=RX(p.lp),lb=+SET.lb||0,d=DAYS[i];return i<4?(lp&&lb?[lp.n,'Sunday prep bowl',lp.id]:['Your choice','No lunch prep set','']):['Free choice',FREE[d],'']}
+function dayCard(ds,big){const [wi,i]=posOf(ds),d=DAYS[i],dt=dateOf(wi,i),t=TR[wi][i],n=noteFor(dt),k=logKey(i,wi),r=LOGS[k],dl=dlabel(wi,i),v=val(wi,i),dr=RX(v)||(v==='L'&&srcOf(wi,i)>=0?RX(val(wi,srcOf(wi,i))):null),lu=lunchFor(wi,i);
+ const st=isDone(r)?`<span class="done">Done${r.feel?' '+r.feel:''}</span>`:'';
+ return `${n?`<div class="dnote">${chip(n)} ${esc(n[2])}</div>`:''}
+ <div class="trio${big?' big':''}">
+ <div class="tile"><span class="ti">🏋️</span><div><span class="tl">Training ${st}</span><b>${esc((r&&r.mode&&ALT[r.mode])?ALT[r.mode].t:t[0])}</b><span class="sm">${esc((r&&r.mode&&ALT[r.mode])?ALT[r.mode].s:t[1])}</span>${big?`<button type="button" class="btn sm" data-golog="${wi}|${i}">Open training log</button>`:''}</div></div>
+ <div class="tile"><span class="ti">🥗</span><div><span class="tl">Lunch</span><b>${esc(lu[0])}</b><span class="sm">${esc(lu[1])}</span></div></div>
+ <div class="tile">${dr&&cover(dr.id)?img(cover(dr.id).aid,dr.n,'tphoto'):'<span class="ti">🍽️</span>'}<div><span class="tl">Dinner</span><b>${esc(dl[0])}</b><span class="sm">${esc(dl[1])}</span>${big?`<button type="button" class="btn sm" data-gotab="plan">Meal plan</button>`:''}</div></div></div>`}
+function ring(done,total,label){const R=52,C=2*Math.PI*R,f=total?done/total:0;return `<svg viewBox="0 0 128 128" class="ring" role="img" aria-label="${done} of ${total} ${label}"><circle cx="64" cy="64" r="${R}" class="rbg"/><circle cx="64" cy="64" r="${R}" class="rfg"${f?'':' stroke-opacity="0"'} stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 64 64)"/><text x="64" y="62" text-anchor="middle" class="rt">${done}/${total}</text><text x="64" y="82" text-anchor="middle" class="rs">${label}</text></svg>`}
+function overview(){const [wi,i]=posOf(ovDs),dt=dateOf(wi,i),isToday=ovDs===today,w=WEEKS[wi];
+ // progress
+ let wkDone=0,wkTot=0,done=0,due=0;DAYS.forEach((d,j)=>{const t=TR[wi][j],r=LOGS[logKey(j,wi)];if(/^(Rest|Recovery)/.test(t[0])||(r&&r.mode==='rest'))return;wkTot++;if(isDone(r))wkDone++});
+ WEEKS.forEach((x,a)=>DAYS.forEach((d,j)=>{const ds=ymd(dateOf(a,j)),t=TR[a][j],r=LOGS[logKey(j,a)];if(ds>today||/^(Rest|Recovery)/.test(t[0])||(r&&r.mode==='rest'))return;due++;if(isDone(r))done++}));
+ const nr=nextRace(),toRace=nr?Math.round((new Date(nr.d+'T00:00')-new Date(today+'T00:00'))/864e5):null;
+ const tmr=addD(ovDs,1),hasT=tmr<=END;
+ const ex=getEx(w.w),tk=getTk(w.w),by=shopList(),nItems=Object.values(by).reduce((a,b)=>a+b.length,0),nTick=Object.keys(tk).length;
+ const rem=(SET.rem||[]).slice().sort((a,b)=>(a.x-b.x)||((a.d||'9')>(b.d||'9')?1:-1));
+ let h=banner(wi)+(today<START&&isToday===false&&ovDs===START?`<p class="fine" style="margin:0 0 10px">Your plan starts ${esc(nice(START))}. Here's day 1.</p>`:'');
+ h+=`<div class="ovtop"><div class="panel today"><div class="dnav"><button type="button" class="navb" data-ov="-1" aria-label="Previous day"${ovDs<=START?' disabled':''}>‹</button><div><span class="kick">${isToday?'TODAY':ovDs<today?'PAST DAY':'PREVIEW'} · ${w.w==='Race'?'RACE WEEK':'WEEK '+w.w}</span><h2>${esc(dt.toLocaleString('en-AU',{weekday:'long'}))} ${esc(short(dt))}</h2></div><button type="button" class="navb" data-ov="1" aria-label="Next day"${ovDs>=END?' disabled':''}>›</button></div>${dayCard(ovDs,true)}${!isToday&&today>=START&&today<=END?'<button type="button" class="linkb" data-ov="0">Back to today</button>':''}</div>
+ <div class="panel progp">${ring(wkDone,wkTot,'this week')}<div class="pstats"><div><b>${due?Math.round(done/due*100):0}%</b><span>sessions done so far</span></div><div><b>${done}</b><span>of ${due} sessions to date</span></div>${nr?`<div><b>${toRace}</b><span>days to HYROX 🏁</span></div>`:''}<button type="button" class="linkb" data-gotab="track">How am I tracking →</button></div>
+ <figure class="quote"><blockquote id="qtext" aria-live="polite">${esc(QUOTES[qi])}</blockquote><figcaption><span>✨ Daily motivation</span><button type="button" class="navb qn" data-q="1" aria-label="Show another quote">↻</button></figcaption></figure></div></div>
+ <div class="cols" style="margin-top:14px">
+ <div class="panel"><h3 class="ph">Coming up${hasT?' · '+esc(nice(tmr)):''}</h3>${hasT?dayCard(tmr,false):'<p class="fine">That’s the end of the plan. 🎉</p>'}</div>
+ <div class="panel"><h3 class="ph">🛒 Shopping list</h3><form id="ovex" class="addrow"><input id="ovexin" class="f" placeholder="Add an item" aria-label="Add to shopping list" autocomplete="off"><button class="btn solid plus" type="submit" aria-label="Add">+</button></form>
+ <div class="items one">${ex.map((it,j)=>`<label><input type="checkbox" data-ovx="${j}"${it.d?' checked':''}><span>${esc(it.t)}</span></label>`).join('')}</div>
+ <p class="fine">${ex.length?'':'Nothing extra yet. '}Plus ${nItems} items from this week’s meals (${nTick} ticked). <button type="button" class="linkb" data-gotab="shop">Open full list →</button></p></div>
+ <div class="panel"><h3 class="ph">📝 Notes and reminders</h3><form id="remf" class="addrow"><input id="remin" class="f" placeholder="e.g. Book physio, order wall ball" aria-label="New reminder" autocomplete="off"><input id="remd" class="f" type="date" aria-label="Due date (optional)" style="flex:0 0 150px"><button class="btn solid plus" type="submit" aria-label="Add reminder">+</button></form>
+ <div class="rems">${rem.map(x=>{const j=(SET.rem||[]).indexOf(x),late=x.d&&!x.x&&x.d<today,due=x.d&&!x.x&&x.d===today;return `<div class="rem${x.x?' x':''}"><label><input type="checkbox" data-rem="${j}"${x.x?' checked':''}><span>${esc(x.t)}${x.d?`<small class="${late?'late':due?'duet':''}">${late?'Overdue · ':due?'Today · ':''}${esc(nice(x.d))}</small>`:''}</span></label><button type="button" class="del" data-remdel="${j}" aria-label="Delete reminder">×</button></div>`}).join('')||'<p class="fine">No reminders. Add one above.</p>'}</div></div></div>`;
+ $('v-week').innerHTML=h}
+
+/* ---------- meal plan ---------- */
+function opts(v,list,extra){return extra.map(([k,l])=>`<option value="${k}"${v===k?' selected':''}>${esc(l)}</option>`).join('')+`<optgroup label="Recipes">${list.map(r=>`<option value="${esc(r.id)}"${v===r.id?' selected':''}>${esc(r.n)}</option>`).join('')}</optgroup>`}
+function mealplan(){const w=WEEKS[cur],p=planOf(cur),lb=+SET.lb||0;
+ let h=banner()+`<h2>Meal plan</h2><p class="lead">Pick a dinner for each night. Choose “Leftovers” to reheat the night before, and amounts double automatically. Cooking for ${+SET.a} adult${+SET.a===1?'':'s'} and ${+SET.kd} kid${+SET.kd===1?'':'s'}${+SET.sp?`, plus ${+SET.sp} spare lunch serve${+SET.sp>1?'s':''} a night`:''} (change this in Settings).</p><div class="grid" style="grid-template-columns:1fr">`;
+ h+=DAYS.map((d,i)=>{const v=val(cur,i),r=RX(v),dt=dateOf(cur,i),n=noteFor(dt),dl=dlabel(cur,i);
+  const hp=n&&n[0]==='away'&&planOf(cur).set[d]===undefined;
+  return `<div class="pday${hp?' hol-ask':''}">${hp?`<div class="modes" style="margin:0 0 10px"><p style="margin:0 0 8px"><strong>🌴 Holiday night.</strong> Cooking the planned dinner, or eating out or away?</p><div class="modebtns"><button type="button" class="mb big" data-hd="${d}" data-v="${esc(v)}">Keep ${esc(dl[0])}</button><button type="button" class="mb big" data-hd="${d}" data-v="away">Eating out or away</button></div><p class="fine" style="margin:6px 0 0">Or pick something else below.</p></div>`:''}<div class="phead"><span class="day">${d}<small>${short(dt)}</small>${r&&cover(r.id)?img(cover(r.id).aid,r.n,'pthumb'):''}</span><div><label class="vh" for="sel-${i}">Dinner for ${d}</label><select class="f" id="sel-${i}" data-day="${d}">${opts(v,dinnersList(),[['L','Leftovers from the night before'],['free','Eat out or free night'],['away','Away'],['none','Nothing planned']])}</select>${chip(n)}<span class="mnote">${esc(dl[1])}</span></div></div>
+  ${r?`<details class="meal inner"><summary><span class="mname">Recipe and amounts</span></summary><div class="body">${recipeHTML(r,scaleFor(cur,i,r))}</div></details>`:''}</div>`}).join('');
+ h+=`</div><div class="panel" style="margin-top:16px"><h3 style="margin:0 0 6px">Sunday lunch prep</h3><label class="vh" for="sel-lp">Lunch prep recipe</label><select class="f" id="sel-lp">${opts(p.lp||'',lunchList(),[['','No lunch prep this week']])}</select><p class="fine">${lb} bowl${lb===1?'':'s'} for Monday to Thursday (change in Settings). Recipe in the Lunch prep tab.</p></div>`;
+ $('v-plan').innerHTML=h}
+
+/* ---------- recipe library ---------- */
+let rq='',rk='all',ROWS=[{q:'',u:'g',n:'',c:'M'}];
+function recipesTab(){
+ $('v-recipes').innerHTML=`<h2>Recipe library</h2><p class="lead">Everyone using this app shares one library. Add your favourites and they appear in everyone's Meal plan.</p>
+ <div class="bar"><input class="f" id="rsearch" type="search" placeholder="Search recipes" aria-label="Search recipes" value="${esc(rq)}" style="flex:1 1 220px"><select class="f" id="rkind" aria-label="Filter" style="flex:0 1 180px"><option value="all">All recipes</option><option value="dinner"${rk==='dinner'?' selected':''}>Dinners</option><option value="lunch"${rk==='lunch'?' selected':''}>Lunch prep</option></select></div>
+ <div id="rlist"></div>
+ ${LITE&&!GH?`<div class="panel" style="margin-top:18px"><strong>Want to add your own recipes?</strong> Adding recipes and meal photos happens in the <a href="${MASTER}">full Race Ready HQ</a> (Claude sign-in needed). New recipes appear here in the next update.</div>`:`<details class="meal" id="addbox" style="margin-top:18px"><summary><span class="mname">+ Add a recipe</span></summary><div class="body" id="rform"></div></details>`}`;
+ rlist();if(!LITE||GH)rform()}
+const ropen=new Set();
+function rlist(){const q=rq.toLowerCase();const list=allR().filter(r=>(rk==='all'||r.k===rk)&&(!q||(r.n+' '+(r.t||'')+' '+r.i.map(g=>g.n).join(' ')).toLowerCase().includes(q)));
+ $('rlist').innerHTML=list.length?`<div class="grid">${list.map(r=>{const mine=r.by&&(r.by===UID||(GH&&r.by==='local'));const cv=cover(r.id),ph=PHOTOS[r.id]||[];return `<details class="meal" data-rid="${esc(r.id)}"${ropen.has(r.id)?' open':''}><summary>${cv?img(cv.aid,r.n,'rthumb'):`<span class="day">${r.k==='lunch'?'Lunch':'Dinner'}<small>Serves ${esc(r.s)}</small></span>`}<span><span class="mname">${esc(r.n)}</span><br><span class="mnote">${esc(r.t||'')}${r.by?(mine?' · Added by you':' · Shared recipe'):' · Built in'}</span></span></summary><div class="body">${cv?img(cv.aid,r.n,'rcover'):''}
+  <div class="rgal">${ph.map(x=>`<figure>${img(x.aid,r.n,'')}${x.by===UID?`<button type="button" data-rdel="${esc(x.id)}" aria-label="Remove photo">×</button>`:''}</figure>`).join('')}</div>
+  ${AS&&DB?`<label class="btn upl">📷 Add a photo of your meal<input type="file" accept="image/*" data-rup="${esc(r.id)}" hidden></label><span class="status" id="rps-${esc(r.id)}" aria-live="polite"></span>`:(GH?'':LITE?'<p class="fine">Photos can be added in the full app (sign-in needed).</p>':'<p class="fine">Photo uploads switch on once the app connects to your account.</p>')}
+  ${recipeHTML(r,1)}${mine?`<p><button type="button" class="btn" data-delr="${esc(r.id)}">Delete this recipe</button></p>`:''}</div></details>`}).join('')}</div>`:'<p class="fine">No recipes match.</p>'}
+function rform(){$('rform').innerHTML=`<form id="addr" novalidate>
+ <div class="two"><label>Name<input class="f" name="n" required placeholder="e.g. Lemon pepper chicken traybake"></label><label>Type<select class="f" name="k"><option value="dinner">Dinner</option><option value="lunch">Lunch prep</option></select></label></div>
+ <div class="two"><label>Serves (portions)<input class="f" name="s" type="number" min="1" max="20" value="4"></label><label>Tags<input class="f" name="t" placeholder="e.g. Chicken · quick"></label></div>
+ <h3>Ingredients</h3><div id="irows">${ROWS.map((g,i)=>`<div class="irow"><input class="f" data-ri="${i}" data-rf="q" inputmode="decimal" placeholder="Qty" value="${esc(g.q)}" aria-label="Quantity"><select class="f" data-ri="${i}" data-rf="u" aria-label="Unit">${['g','kg','ml','l','cup','tbsp','tsp','','can','sachet','jar','bunch','head','cloves','packet'].map(u=>`<option value="${u}"${g.u===u?' selected':''}>${u||'each'}</option>`).join('')}</select><input class="f" data-ri="${i}" data-rf="n" placeholder="Ingredient" value="${esc(g.n)}" aria-label="Ingredient"><select class="f" data-ri="${i}" data-rf="c" aria-label="Shopping category">${Object.entries(CATS).map(([k,l])=>`<option value="${k}"${g.c===k?' selected':''}>${esc(l.split(' (')[0])}</option>`).join('')}</select><button type="button" class="del" data-rmrow="${i}" aria-label="Remove ingredient">×</button></div>`).join('')}</div>
+ <button type="button" class="btn" id="addrow">+ Ingredient</button>
+ <h3>Method</h3><textarea class="f" name="m" placeholder="One step per line"></textarea>
+ <p><button type="submit" class="btn solid">Save recipe</button> <span class="status" id="rst" aria-live="polite"></span></p></form>`}
+
+/* ---------- lunch prep ---------- */
+function prep(){const p=planOf(cur),r=RX(p.lp),lb=+SET.lb||0;
+ const pick=`<div class="panel" style="margin-bottom:16px"><label for="sel-lp2" style="font-weight:700">This week's lunch prep</label><select class="f" id="sel-lp2" style="margin-top:6px">${opts(p.lp||'',lunchList(),[['','No lunch prep this week']])}</select><div class="lpgrid">${lunchList().map(x=>`<button type="button" class="lpopt${x.id===p.lp?' on':''}" data-lp="${esc(x.id)}">${cover(x.id)?img(cover(x.id).aid,x.n,''):'<span class="lpi">🥗</span>'}<span>${esc(x.n)}</span></button>`).join('')}</div></div>`;
+ $('v-prep').innerHTML=banner()+pick+(r&&lb?`<h2>${esc(r.n)}</h2><p class="lead">Prep ${lb} bowl${lb===1?'':'s'} on Sunday for Monday to Thursday, about 60 minutes. Amounts below are for ${lb} bowl${lb===1?'':'s'}.</p><div class="cols"><div class="panel">${recipeHTML(r,lb/(r.s||4))}</div>
+ <div class="panel"><h3 style="margin:0 0 6px">Sunday prep order</h3><ol><li>Oven on 200°C. Get the tray of protein or veg in first.</li><li>Start the grain or noodles on the stove.</li><li>Chop the raw veg while both cook.</li><li>Cool everything for 30 minutes, then box it. Dressings and leafy greens go in separate pots.</li></ol>
+ <h3 style="margin:14px 0 6px">Adjust for training</h3><ul><li>Weeks 5 to 11: add a piece of fruit or an extra ¼ cup cooked grain on hard days.</li><li>After training: a protein and carb snack, like Greek yoghurt and banana.</li></ul>
+ <p class="fine">Cooked meals keep 3 to 4 days at 5°C or colder. Keep Thursday's box at the back of the fridge, or freeze it Sunday and thaw it Wednesday night.</p></div></div>`:`<p class="lead">${lb?'No lunch prep this week. Pick a bowl above.':'Set the number of lunch-prep bowls in Settings to start prepping.'}</p>`)}
+
+/* ---------- shopping ---------- */
+function shopList(){const p=planOf(cur),agg={};
+ const add=(g,sc)=>{let q=g.q*sc,u=g.u||'';if(u==='kg'){q*=1000;u='g'}if(u==='l'){q*=1000;u='ml'}const nm=g.n.trim(),key=nm.toLowerCase().replace(/(es|s)$/,'')+'|'+u;const a=(agg[key]=agg[key]||{n:nm,u,c:g.c||'O',q:0});if(nm.length>a.n.length)a.n=nm;a.q+=q};
+ DAYS.forEach((d,i)=>{const r=RX(val(cur,i));if(r)r.i.forEach(g=>add(g,scaleFor(cur,i,r)))});
+ const lp=RX(p.lp),lb=+SET.lb||0;if(lp&&lb)lp.i.forEach(g=>add(g,lb/(lp.s||4)));
+ const by={};Object.entries(agg).forEach(([k,v])=>{(by[v.c]=by[v.c]||[]).push([k,qtyName(v.q,v.u,v.n),v.n.toLowerCase()])});return by}
+function qtyName(q,u,n){const a=amt(q,u),num=parseFloat(a),many=num>1||/kg|L$/.test(a)&&false;
+ if(['g','ml','cup','tbsp','tsp'].includes(u))return a+' '+n;
+ let txt=a;if(u&&num>1&&!/s$/.test(u))txt=a+(u==='bunch'?'es':'s');
+ let nm=n;if(!u&&num>1&&!/s$/.test(nm)&&!/lettuce|cabbage|broccoli|garlic|ginger|coriander/.test(nm))nm+=/(ch|sh|x|tomato|potato)$/.test(nm)?'es':'s';
+ return txt+' '+nm}
+const PW=w=>PLANS['w'+w]=PLANS['w'+w]||{};
+const getEx=w=>{const p=PW(w);if(!p.ex){const old=store.get('mp-extra-'+w);if(old&&old.length)p.ex=old}return p.ex||[]};
+const setEx=(w,a)=>{PW(w).ex=a;savePlan(w)};
+const getTk=w=>PW(w).tk||store.get('mp-shop2-w'+w)||{};
+const setTk=(w,t)=>{PW(w).tk=t;savePlan(w)};
+function shop(){const w=WEEKS[cur],ticks=getTk(w.w),by=shopList();
+ let h=banner()+`<div class="bar"><h2 style="margin:0">Shopping list</h2><button class="btn" type="button" id="clear">Clear ticks</button></div><p class="fine" style="margin-top:-6px">Built from this week's Meal plan and lunch prep. Away and leftover nights are already left out.</p><div class="bar"><div class="prog" aria-hidden="true"><i id="pbar"></i></div><span id="pcount"></span></div>`;
+ for(const c of ['M','V','D','O','P']){if(!by[c])continue;by[c].sort((a,b)=>a[2].localeCompare(b[2]));h+=`<div class="shopcat"><h3>${CATS[c]}</h3><div class="items">${by[c].map(([k,txt])=>`<label><input type="checkbox" data-k="${esc(k)}"${ticks[k]?' checked':''}><span>${esc(txt)}</span></label>`).join('')}</div></div>`}
+ const ex=getEx(w.w);
+ h+=`<div class="shopcat"><h3>Extra items</h3><form id="exform" class="addrow"><input id="exin" class="f" type="text" placeholder="Add an item, e.g. dishwashing liquid" aria-label="Add an extra item" autocomplete="off"><button class="btn" type="submit">Add</button></form><div class="items">${ex.map((it,i)=>`<label><input type="checkbox" data-x="${i}"${it.d?' checked':''}><span>${esc(it.t)}</span><button type="button" class="del" data-del="${i}" aria-label="Remove ${esc(it.t)}">×</button></label>`).join('')}</div></div><p class="fine">Ticks and extra items are saved on this device.</p>`;
+ $('v-shop').innerHTML=h;count()}
+function count(){const all=document.querySelectorAll('#v-shop input[type=checkbox]'),done=[...all].filter(x=>x.checked).length;$('pbar').style.width=(all.length?done/all.length*100:0)+'%';$('pcount').textContent=done+' of '+all.length+' ticked'}
+
+/* ---------- training log ---------- */
+const logKey=(i,wi=cur)=>'w'+WEEKS[wi].w+'-'+DAYS[i];
+const rec=k=>LOGS[k]||(LOGS[k]={k,res:{},done:false,alt:'',notes:'',photos:[]});
+const FEELS=[['😫','Very hard'],['😓','Tough'],['🙂','OK'],['😄','Good'],['🔥','Strong']];
+const hasLog=r=>r&&(r.done||r.feel||r.alt||r.notes||(r.photos&&r.photos.length)||Object.values(r.res||{}).some(v=>v));
+const isDone=r=>r&&(r.done||(r.alt&&r.alt.trim()));
+function thumbs(k){const r=LOGS[k]||{};return (r.photos||[]).map((p,j)=>`<figure><img src="/_blob/${encodeURIComponent(p.id)}" alt="Training photo ${j+1}" loading="lazy"><button type="button" data-rmph="${j}" data-k="${k}" aria-label="Remove photo">×</button></figure>`).join('')}
+function feelBtns(k){const v=(LOGS[k]||{}).feel;return FEELS.map(([e,l])=>`<button type="button" class="fe${v===e?' on':''}" data-feel="${e}" data-k="${k}" role="radio" aria-checked="${v===e}" aria-label="${l}"><span aria-hidden="true">${e}</span><small>${l}</small></button>`).join('')}
+const ALT={run:{t:'Holiday run (35 min)',s:'No gear needed: intervals keep your engine ticking',p:[['Warm-up','Easy jog','10 min'],['Main','8 × (1 min hard, 2 min easy)','RPE 8 on the hard minutes'],['Cool-down','Easy jog or walk','5 min']]},
+bw:{t:'Bodyweight circuit (30 min)',s:'4 rounds, anywhere: squats, push-ups, lunges, burpee broad jumps, plank',p:[['Circuit','Air squats','4 × 20'],['Circuit','Push-ups','4 × 10'],['Circuit','Walking lunges','4 × 20'],['Circuit','Burpee broad jumps','4 × 10'],['Core','Plank','4 × 30 s']]},
+gym:{t:'Hotel gym mini-sim (40 min)',s:'Row or ski, wall balls or thrusters and runs, plus two strength moves',p:[['Main','5 rounds','500 m row or ski, 15 wall balls or DB thrusters, 200 m run'],['Strength','Goblet squat','3 × 10'],['Strength','Single-arm DB row','3 × 10 each arm']]},
+rest:{t:'Holiday rest day',s:'Enjoy the break; a walk counts',p:null}};
+const easyFor=t=>/^(Rest|Recovery)/.test(t)?'rest':/run|Run|sim|Sim|Compromised|Half|race|Race|engine|Shake/.test(t)?'run':'bw';
+function train(){const items=DAYS.map((d,i)=>{const dt=dateOf(cur,i),t=TR[cur][i];const n=noteFor(dt),k=logKey(i),m=(LOGS[k]||{}).mode||'',alt=ALT[m];return {k,day:d,date:short(dt),title:alt?alt.t:t[0],sub:alt?alt.s:t[1],parts:alt?alt.p:(TD[cur][d]||null),pre:alt?m:'',away:n&&n[0]==='away',mode:m,plan:t[0],today:ymd(dt)===today,n}});
+ let h=banner()+`<h2>Training log</h2><p class="lead">Tap a day to see the full session and record weights, times and notes. ${DB?'Your log saves to your account and only you can see it.':'<span class="status">Anything you enter is kept on this device until the app connects to your account.</span>'}</p><div class="grid" style="grid-template-columns:1fr">`;
+ h+=items.map(it=>{const r=LOGS[it.k],k=it.k,op=openSet.has(k)||(it.today&&!openSet.size);
+  return `<details class="meal" data-dk="${k}"${op?' open':''}><summary><span class="day">${esc(it.day)}<small>${esc(it.date)}</small></span><span>${chip(it.n)}<span class="mname">${esc(it.title)}</span>${r&&r.feel?`<span class="fsum" title="${esc((FEELS.find(f=>f[0]===r.feel)||[])[1]||'')}">${r.feel}</span>`:''}${hasLog(r)?'<span class="done">Logged</span>':''}<br><span class="mnote">${esc(it.sub)}</span></span></summary><div class="body log">${it.n?`<div class="dnote"><strong>${esc(it.n[1])}.</strong> ${esc(it.n[2])}</div>`:''}
+  ${it.away?`<div class="modes"><p style="margin:0 0 8px"><strong>It's holiday time! 🌴</strong> Do you want to stick to the plan, or do an easier, away-from-the-gym version?</p><div class="modebtns" role="radiogroup" aria-label="Workout choice">${[['plan','Stick to the plan'],[easyFor(it.plan),'Easier, no-gym version']].map(([v,l])=>`<button type="button" class="mb big${(it.mode||'plan')===v?' on':''}" data-mode="${v}" data-k="${k}" role="radio" aria-checked="${(it.mode||'plan')===v}">${esc(l)}</button>`).join('')}</div>
+  <p class="fine" style="margin:8px 0 0">Other options: ${[['gym','Hotel gym'],['rest','Rest'],['run','Run'],['bw','Bodyweight']].filter(([v])=>v!==easyFor(it.plan)).map(([v,l])=>`<button type="button" class="linkb${it.mode===v?' on':''}" data-mode="${v}" data-k="${k}">${esc(l)}</button>`).join(' · ')}</p>${it.mode&&it.mode!=='plan'?`<p class="fine" style="margin:6px 0 0">Planned session: ${esc(it.plan)}</p>`:''}</div>`:''}
+  ${it.parts?`<div class="parts">${it.parts.map((p,i)=>`<div class="part"><div><b>${esc(p[1])}</b><small>${esc(p[0])} · ${esc(p[2])}</small></div><input class="f" data-k="${k}" data-p="${it.pre+i}" value="${esc((r&&r.res&&r.res[it.pre+i])||'')}" placeholder="${/^(Run|Rep|Round|Set \d|Warm)/.test(p[0])?'Time · pace (e.g. 4:52, 5:05/km)':/^Station/.test(p[0])?'Time (e.g. 3:40)':/^Total/.test(p[0])?'Total time':'Weight, time or reps'}" aria-label="Result for ${esc(p[0])}: ${esc(p[1])}"></div>`).join('')}</div><label class="chk"><input type="checkbox" data-k="${k}" data-f="done"${r&&r.done?' checked':''}> Session completed</label>`:'<p class="fine">Rest day. Log anything you did below.</p>'}
+  <h3>Did a different workout?</h3><textarea class="f" data-k="${k}" data-f="alt" placeholder="What you did instead, e.g. 5 km run 27:40, or a different class">${esc((r&&r.alt)||'')}</textarea>
+  <h3>How did it feel?</h3><div class="feel" role="radiogroup" aria-label="How did it feel" id="fe-${k}">${feelBtns(k)}</div>
+  <h3>Notes</h3><textarea class="f" data-k="${k}" data-f="notes" placeholder="Anything to remember: RPE, sleep, niggles, what to change next time">${esc((r&&r.notes)||'')}</textarea>
+  <h3>Photos</h3>${AS?`<label class="btn upl">Add photos<input type="file" accept="image/*" multiple data-up="${k}" hidden></label>`:(GH?'<p class="fine">Photo uploads aren’t available in this version.</p>':LITE?'<p class="fine">Photos can be added in the full app (sign-in needed).</p>':'<p class="fine">Photo uploads switch on once the app connects to your account.</p>')}
+  <div class="thumbs" id="th-${k}">${thumbs(k)}</div><p class="status" id="st-${k}" aria-live="polite"></p></div></details>`}).join('');
+ $('v-train').innerHTML=h+'</div>'}
+
+/* ---------- tracking ---------- */
+function hero(nr,days,pct){const others=(SET.races||[]).filter(r=>r!==nr).sort((a,b)=>a.d.localeCompare(b.d));
+ const list=others.length?`<div class="hraces">${others.map(r=>`<span>${r.d<today?'🏅':'🏁'} ${esc(raceLabel(r))} · ${esc(nice(r.d))}${r.g?' · 🎯 '+esc(r.g):''}</span>`).join('')}</div>`:'';
+ if(!nr){const past=(SET.races||[]).length;return `<div class="hero"><span class="kick">HYROX DAY</span><b class="big">${past?'🏅 Done!':'Add your race'}</b><p>${past?'Every race is in the books. Add your next one in Settings.':'Add your HYROX race date in Settings to start the countdown.'}</p>${list}</div>`}
+ if(days===0)return `<div class="hero live"><span class="kick">TODAY</span><b class="big">🎉 IT'S HYROX DAY!</b><p>${esc(raceLabel(nr))}${nr.g?' · 🎯 Goal: beat '+esc(nr.g):''}. 8 runs, 8 stations, one finish line. Trust the training and go get it! 🔥</p>${list}</div>`;
+ const wk=Math.floor(days/7),dd=days%7;
+ return `<div class="hero"><span class="kick">NEXT UP · HYROX DAY</span><b class="big">${days}<small> day${days===1?'':'s'} to go</small></b><p class="hsub">${esc(raceLabel(nr))} · ${esc(nice(nr.d))}</p>${nr.g?`<p class="goal">🎯 Goal: beat <b>${esc(nr.g)}</b></p>`:''}
+ <div class="countdown"><span><b>${wk}</b>weeks</span><span><b>${dd}</b>days</span><span><b>${pct}%</b>sessions done</span></div>
+ <div class="stations">${['SkiErg','Sled push','Sled pull','Burpee broad jumps','Row','Farmers carry','Sandbag lunges','Wall balls'].map((x,i)=>`<span>${i+1}. ${x}</span>`).join('')}</div>
+ <p class="hcheer">${days<=7?'Race week energy! Sleep, carbs and confidence. 🔥':days<=28?'The hard work is banked. Sharpen up and stay healthy. 💪':'Every session you tick off is a station you\u2019ll own on the day. 💥'}</p>${list}</div>`}
+function track(){let done=0,due=0,best=0,run=0,wkDone=0,wkDue=0;const cells=[];
+ WEEKS.forEach((w,wi)=>DAYS.forEach((d,i)=>{const dt=dateOf(wi,i),ds=ymd(dt),t=TR[wi][i],n=noteFor(dt),r=LOGS[logKey(i,wi)];
+  const rest=/^(Rest|Recovery)/.test(t[0])||(r&&r.mode==='rest'),race=n&&n[0]==='race',away=n&&n[0]==='away',fin=isDone(r);
+  const c=race?'race':fin?'done':ds>today?'':rest?'rest':away?'away':'miss';
+  if(ds<=today&&!rest){due++;if(fin)done++}if(wi===cur&&!rest){wkDue++;if(fin)wkDone++}
+  if(ds<=today){if(fin){run++;best=Math.max(best,run)}else if(!rest&&ds<today&&!away)run=0}
+  cells.push({wi,i,c,ds,day:dt.getDate(),title:race?'HYROX DAY':t[0],today:ds===today,fin})}));
+ const pct=due?Math.round(done/due*100):0,nr=nextRace(),toRace=nr?Math.round((new Date(nr.d+'T00:00')-new Date(today+'T00:00'))/864e5):null;
+ let h=`<h2>How am I tracking${SET.name?', '+esc(SET.name):''}</h2>${hero(nr,toRace,pct)}<div class="stats"><div class="stat"><b>${done}</b><span>sessions done of ${due} so far</span></div><div class="stat"><b>${pct}%</b><span>completion to date</span></div><div class="stat"><b>${run}</b><span>current streak (best ${best})</span></div><div class="stat"><b>${wkDone}/${wkDue}</b><span>${WEEKS[cur].w==='Race'?'race week':'week '+WEEKS[cur].w} sessions</span></div></div>
+ <div class="key"><span><i style="background:var(--leaf)"></i>Done</span><span><i style="background:color-mix(in srgb,var(--lead) 14%,var(--card));border-color:var(--lead)"></i>Missed</span><span><i style="background:var(--soft)"></i>Rest</span><span><i class="cell away" style="min-height:0"></i>Away</span><span><i class="cell race" style="min-height:0"></i>HYROX day</span><span><i></i>Upcoming</span></div><div class="cal"><span></span>${DAYS.map(d=>`<span class="h">${d}</span>`).join('')}`;
+ WEEKS.forEach((w,wi)=>{const rr=(SET.races||[]).filter(r=>r.d>=w.start&&r.d<=ymd(dateOf(wi,6)));h+=`<span class="wl">${w.w==='Race'?'Race':'Wk '+w.w}</span>`+cells.filter(c=>c.wi===wi).map(c=>`<button type="button" class="cell ${c.c}${c.today?' today':''}" data-go="${wi}|${c.i}" title="${esc(c.ds+' · '+c.title)}" aria-label="${esc(c.ds+', '+c.title+(c.c?', '+c.c:''))}">${c.c==='race'?(c.fin?'🏅':'🏁'):c.c==='done'?'✓':c.day}</button>`).join('')+rr.map(r=>{const dd=Math.round((new Date(r.d+'T00:00')-new Date(today+'T00:00'))/864e5),[rwi,ri]=posOf(r.d),lg=LOGS[logKey(ri,rwi)],tot=lg&&lg.res?Object.values(lg.res).filter(Boolean).pop():'';
+  return `<div class="racerow${dd===0?' live':''}"><span class="flag" aria-hidden="true"></span><div class="rrin"><span class="kick">${dd>0?`HYROX DAY · IN ${dd} DAY${dd===1?'':'S'}`:dd===0?'HYROX DAY · TODAY! 🎉':'HYROX DAY · DONE 🏅'}</span><b>${esc(r.n||'HYROX')}</b><span>${esc(dateOf(rwi,ri).toLocaleString('en-AU',{weekday:'long',day:'numeric',month:'long'}))}${r.v?' · '+esc(r.v):''}</span><span class="rrstats">${r.g?`<span>🎯 Beat <b>${esc(r.g)}</b></span>`:''}<span>🏃‍♀️ 8 × 1 km</span><span>💪 8 stations</span>${dd<0&&tot?`<span>⏱️ Logged: <b>${esc(tot)}</b></span>`:''}</span></div><button type="button" class="btn sm rrgo" data-go="${rwi}|${ri}">${dd<0?'See my splits':'Race-day log'}</button></div>`}).join('')});
+ $('v-track').innerHTML=h+`</div><p class="fine">A day turns green when you tick “Session completed” or record a different workout in the Training tab. Tap any day to open it.</p>`}
+
+/* ---------- fuel ---------- */
+function fuel(){const w=WEEKS[cur];
+ let h=`<h2>Training fuel</h2><p class="lead">This week: <strong>${esc(w.ph)}</strong>. ${esc(w.c)}.</p><div class="cols"><div class="panel"><table class="stack"><thead><tr><th>Day</th><th>Session</th><th>Lunch</th></tr></thead><tbody>${DAYS.map((d,i)=>`<tr><td><strong>${d}</strong></td><td>${esc(TR[cur][i][0])}</td><td>${i<4?'Prepped bowl':'Free: '+esc(FREE[d].split(': ')[1])}</td></tr>`).join('')}</tbody></table></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Your plate dial</h3><ul><li><strong>Rest or easy days:</strong> half veg or salad, a quarter protein, a quarter carbs.</li><li><strong>Hard sessions:</strong> keep the protein and add a second fist of carbs.</li><li><strong>Saturday:</strong> carbs at breakfast before the session; Saturday dinner is the biggest plate of the week.</li><li><strong>Protein:</strong> about 1.6 to 2.2 g per kg a day. Add a protein breakfast and a post-session snack.</li></ul></div></div>`;
+ if(w.w==='Race')h+=`<div class="panel" style="margin-top:14px"><h3 style="margin:0 0 6px">Race week</h3><table class="stack"><thead><tr><th>When</th><th>What to eat</th></tr></thead><tbody><tr><td>Mon</td><td>Normal plates while training tapers</td></tr><tr><td>2 days before</td><td>Extra carbs at every meal and a carb snack; trim salads and high-fibre extras a little</td></tr><tr><td>Race eve</td><td>A dinner you know sits well. Nothing new or spicy</td></tr><tr><td>Race morning</td><td>Breakfast 2 to 3 hours before your wave, as practised in week 11</td></tr><tr><td>After</td><td>A protein and carb meal within a couple of hours</td></tr></tbody></table></div>`;
+ $('v-fuel').innerHTML=h}
+
+/* ---------- settings ---------- */
+function settings(){
+ $('v-me').innerHTML=`<h2>Settings</h2>${GH?`<div class="heads"><strong>📱 Everything saves on this phone</strong>Your plan, recipes, shopping list and training log stay on this phone. No account or sign-in is needed. Clearing this browser's data will erase them.</div>`:LITE?`<div class="heads"><strong>📱 This version saves on this phone only</strong>Nothing is synced or shared, and no sign-in is needed. Clearing your browser data will erase it. For syncing across devices, recipe sharing and photos, use the <a href="${MASTER}">full Race Ready HQ</a>.</div>`:(OWNER&&LITEURL?`<div class="heads"><strong>📲 Sharing with testers?</strong>Send the no-sign-in version: <a href="${LITEURL}">${LITEURL}</a>. It saves on each tester's phone. This full version needs a Claude sign-in.</div>`:'')}<p class="status" id="setst" aria-live="polite" style="font-weight:700;color:var(--lead)"></p><div class="cols"><div class="panel"><h3 style="margin:0 0 8px">You</h3>
+ <label>Your name<input class="f" id="s-name" value="${esc(SET.name)}" maxlength="30" placeholder="Shown in the app title"></label>
+ <p style="margin:12px 0 6px"><strong>Colour scheme</strong></p><div class="pals" role="radiogroup" aria-label="Colour scheme">${palBtns()}</div></div>
+ <div class="panel"><h3 style="margin:0 0 8px">Household</h3><div class="two">
+ <label>Adults<input class="f" type="number" min="0" max="10" id="s-a" value="${+SET.a}"></label><label>Kids<input class="f" type="number" min="0" max="10" id="s-kd" value="${+SET.kd}"></label>
+ <label>Spare lunch serves per dinner<input class="f" type="number" min="0" max="4" id="s-sp" value="${+SET.sp}"></label><label>Lunch prep bowls per week<input class="f" type="number" min="0" max="7" id="s-lb" value="${+SET.lb}"></label></div>
+ <p class="fine">Kids count as half a serve. Recipe amounts and shopping lists scale to these numbers.</p></div>
+ <div class="panel"><h3 style="margin:0 0 8px">My 12-week plan dates 📅</h3><p class="fine" style="margin-top:0">Week 1 currently starts <strong>${esc(nice(START))}</strong> and race week ends ${esc(nice(END))}. Change it if your block runs on different dates, or if you're joining part-way through.</p>
+ <form id="startform" class="two"><label>Starting at week<select class="f" name="w">${WEEKS.map((w,i)=>`<option value="${i}">${w.w==='Race'?'Race week':'Week '+w.w}</option>`).join('')}</select></label><label>On (that week's Monday)<input class="f" type="date" name="d" required></label><button class="btn" type="submit">Set my dates</button></form>
+ <p class="fine">Example: starting at week 3 on Mon 18 Jan sets week 1 to Mon 4 Jan. Your logs, meal plans and shopping stay with their week numbers.</p></div>
+ <div class="panel"><h3 style="margin:0 0 8px">My HYROX races 🏁</h3><p class="fine" style="margin-top:0">Add every race you've entered. The next one counts down on How am I tracking, and carb-load reminders appear the two days before.</p>
+ <div id="races">${(SET.races||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(r=>`<div class="hol"><span style="flex:1"><strong>${esc(r.n||'HYROX')}</strong><br><span class="fine">${esc(nice(r.d))}${r.v?' · '+esc(r.v):''}</span><label class="goalin">🎯 Goal time to beat<input class="f" data-goal="${esc(r.d+'|'+(r.n||''))}" value="${esc(r.g||'')}" placeholder="h:mm:ss, e.g. 1:25:00" inputmode="numeric" maxlength="8"></label></span><button type="button" class="del" data-rmrace="${esc(r.d+'|'+(r.n||''))}" aria-label="Remove ${esc(r.n||'race')}">×</button></div>`).join('')||'<p class="fine">No races added yet.</p>'}</div>
+ <form id="raceform" class="two" style="margin-top:10px"><label>Race date<input class="f" type="date" name="d" required></label><label>Event<input class="f" name="n" placeholder="e.g. HYROX Brisbane"></label><label>Division (optional)<input class="f" name="v" placeholder="e.g. Women's doubles"></label><label>Goal time to beat (optional)<input class="f" name="g" placeholder="h:mm:ss, e.g. 1:25:00" inputmode="numeric" maxlength="8"></label><button class="btn" type="submit">Add race</button></form></div>
+ <div class="panel"><h3 style="margin:0 0 8px">My holidays</h3><p class="fine" style="margin-top:0">Only you can see these. Away days are flagged on your overview, training and tracking, and those dinners drop off your shopping list.</p>
+ <div id="hols">${(SET.hol||[]).map((h,i)=>`<div class="hol"><span><strong>${esc(h.l||'Holidays')}</strong><br><span class="fine">${esc(nice(h.f))} to ${esc(nice(h.t))}</span></span><button type="button" class="del" data-rmhol="${i}" aria-label="Remove ${esc(h.l||'holiday')}">×</button></div>`).join('')||'<p class="fine">No holidays added.</p>'}</div>
+ <form id="holform" class="two" style="margin-top:10px"><label>From<input class="f" type="date" name="f" required min="2027-01-04" max="2027-04-04"></label><label>To<input class="f" type="date" name="t" required min="2027-01-04" max="2027-04-04"></label><label style="grid-column:1/-1">Label (optional)<input class="f" name="l" placeholder="e.g. Beach trip"></label><button class="btn" type="submit">Add holiday</button></form></div></div>`}
+const palBtns=()=>PALS.map(([id,l,a,b])=>`<button type="button" class="pal${SET.pal===id?' on':''}" data-pal="${id}" role="radio" aria-checked="${SET.pal===id}"><span style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${l}</button>`).join('');
+
+/* ---------- onboarding ---------- */
+function onboard(prefill){const d=$('welcome');if(!d)return;$('w-name').value=SET.name||prefill||'';$('w-pals').innerHTML=palBtns();d.hidden=false;setTimeout(()=>$('w-name').focus(),50)}
+$('welcome').addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(b){SET.pal=b.dataset.pal;applyTheme();$('w-pals').innerHTML=palBtns()}});
+$('w-form').addEventListener('submit',e=>{e.preventDefault();SET.name=$('w-name').value.trim().slice(0,30);const rd=$('w-race').value;if(rd&&!(SET.races||[]).some(r=>r.d===rd))(SET.races=SET.races||[]).push({d:rd,n:$('w-rname').value.trim().slice(0,50)||'HYROX',v:'',g:$('w-goal').value.trim().slice(0,8)});SET.onb=true;applyTheme();saveSet();$('welcome').hidden=true;render()});
+
+/* ---------- render ---------- */
+const VIEWS=['week','train','track','plan','recipes','prep','shop','fuel','me'];
+function show(){for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===tab);for(const t of VIEWS)$('v-'+t).hidden=t!==tab}
+function render(){const lb=$('liteb');if(lb){lb.hidden=!LITE||GH}applyTheme();weeks();phase();overview();train();track();mealplan();if(!$('v-recipes').contains(document.activeElement))recipesTab();prep();shop();fuel();if(!$('v-me').contains(document.activeElement))settings();show()}
+const refreshPlan=()=>{overview();mealplan();prep();shop()};
+const setLP=v=>{const w=WEEKS[cur].w,p=PLANS['w'+w]=PLANS['w'+w]||{};p.lp=v;savePlan(w);refreshPlan()};
+$('v-prep').addEventListener('change',e=>{if(e.target.id==='sel-lp2')setLP(e.target.value)});
+$('v-prep').addEventListener('click',e=>{const b=e.target.closest('[data-lp]');if(b)setLP(b.dataset.lp)});
+$('v-plan').addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b)return;const w=WEEKS[cur].w,p=PLANS['w'+w]=PLANS['w'+w]||{};(p.d=p.d||{})[b.dataset.hd]=b.dataset.v;savePlan(w);refreshPlan()});
+
+/* ---------- events ---------- */
+$('weeks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;{const s0=WEEKS[cur].start,e0=ymd(dateOf(cur,6));if(!(ovDs>=s0&&ovDs<=e0))ovDs=today>=s0&&today<=e0?today:s0}store.set('mp-week',cur);openSet.clear();render()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;store.set('mp-tab',tab);show()});
+// meal plan
+$('v-plan').addEventListener('change',e=>{const t=e.target,w=WEEKS[cur].w,p=PLANS['w'+w]=PLANS['w'+w]||{};
+ if(t.dataset.day){(p.d=p.d||{})[t.dataset.day]=t.value;savePlan(w);refreshPlan()}
+ else if(t.id==='sel-lp'){p.lp=t.value;savePlan(w);refreshPlan()}});
+// recipes
+$('v-recipes').addEventListener('toggle',e=>{const d=e.target.closest('[data-rid]');if(!d)return;if(d.open)ropen.add(d.dataset.rid);else ropen.delete(d.dataset.rid)},true);
+$('v-recipes').addEventListener('input',e=>{const t=e.target;if(t.id==='rsearch'){rq=t.value;rlist()}else if(t.dataset.ri!=null){ROWS[+t.dataset.ri][t.dataset.rf]=t.value}});
+$('v-recipes').addEventListener('change',e=>{const t=e.target;if(t.id==='rkind'){rk=t.value;rlist()}else if(t.dataset.ri!=null){ROWS[+t.dataset.ri][t.dataset.rf]=t.value}});
+$('v-recipes').addEventListener('click',async e=>{const t=e.target;
+ if(t.id==='addrow'){ROWS.push({q:'',u:'g',n:'',c:'V'});rformKeep();const ins=document.querySelectorAll('#irows [data-rf="q"]');ins[ins.length-1].focus();return}
+ const rm=t.closest('[data-rmrow]');if(rm){ROWS.splice(+rm.dataset.rmrow,1);if(!ROWS.length)ROWS.push({q:'',u:'g',n:'',c:'M'});rformKeep();return}
+ const dl=t.closest('[data-delr]');if(dl&&GH){SHARED=SHARED.filter(r=>r.id!==dl.dataset.delr);saveMine();rlist();mealplan();return}if(dl&&DB){const id=dl.dataset.delr;try{await DB.doc('recipes/'+id).delete();SHARED=SHARED.filter(r=>r.id!==id);rlist()}catch(err){dl.textContent='Could not delete'}}});
+function rformKeep(){const f=$('addr').elements,keep={n:f.n.value,k:f.k.value,s:f.s.value,t:f.t.value,m:f.m.value};rform();const g=$('addr').elements;for(const k in keep)g[k].value=keep[k]}
+$('v-recipes').addEventListener('change',async e=>{const t=e.target;if(!t.dataset.rup||!AS||!DB)return;const rid=t.dataset.rup,f=t.files[0],st=$('rps-'+rid);t.value='';if(!f)return;
+ if(st)st.textContent='Uploading…';try{const a=await AS.upload(f);const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const doc={id,rid,aid:a.id,by:UID,at:Date.now()};await DB.doc('recipephotos/'+id).set(doc);(PHOTOS[rid]=PHOTOS[rid]||[]).push(doc);rlist();mealplan()}catch(err){if(st)st.textContent='Upload failed: '+((err&&err.message)||'try again')}});
+$('v-recipes').addEventListener('click',async e=>{const b=e.target.closest('[data-rdel]');if(!b||!DB)return;e.preventDefault();const id=b.dataset.rdel;let ph;for(const k in PHOTOS){const i=PHOTOS[k].findIndex(x=>x.id===id);if(i>=0)ph=PHOTOS[k].splice(i,1)[0]}rlist();try{await DB.doc('recipephotos/'+id).delete();if(ph&&AS)await AS.delete(ph.aid)}catch(err){}});
+$('v-recipes').addEventListener('submit',async e=>{if(e.target.id!=='addr')return;e.preventDefault();const f=e.target.elements,st=$('rst');
+ const n=f.n.value.trim(),ing=ROWS.filter(g=>g.n.trim()).map(g=>({q:parseFloat(String(g.q).replace(',','.'))||1,u:g.u,n:g.n.trim().slice(0,60),c:g.c}));
+ if(!n){st.textContent='Give the recipe a name.';f.n.focus();return}if(!ing.length){st.textContent='Add at least one ingredient.';return}
+ const r={id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k:f.k.value,n:n.slice(0,80),t:f.t.value.trim().slice(0,40),s:Math.max(1,Math.min(20,+f.s.value||4)),i:ing,m:f.m.value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,20),by:UID||'local',at:Date.now()};
+ if(DB){st.textContent='Saving…';try{await DB.doc('recipes/'+r.id).set(r)}catch(err){st.textContent='Could not save: you may need edit access to this app.';return}}
+ if(!SHARED.some(x=>x.id===r.id))SHARED.push(r);if(GH)saveMine();ROWS=[{q:'',u:'g',n:'',c:'M'}];rform();$('rst').textContent=DB?'Saved. It’s now in everyone’s library.':'Saved on this phone.';rlist();mealplan()});
+// shopping
+$('v-shop').addEventListener('change',e=>{const t=e.target,w=WEEKS[cur].w;
+ if(t.dataset.x!=null){const ex=getEx(w);if(ex[t.dataset.x]){ex[t.dataset.x].d=t.checked?1:0;setEx(w,ex)}count();overview();return}
+ if(t.dataset.k){const tk=Object.assign({},getTk(w));if(t.checked)tk[t.dataset.k]=1;else delete tk[t.dataset.k];setTk(w,tk);count();overview()}});
+$('v-shop').addEventListener('click',e=>{const w=WEEKS[cur].w;const b=e.target.closest('[data-del]');
+ if(b){e.preventDefault();const ex=getEx(w);ex.splice(+b.dataset.del,1);setEx(w,ex);shop();overview();return}
+ if(e.target.id==='clear'){const ex=getEx(w);ex.forEach(x=>x.d=0);PW(w).ex=ex;setTk(w,{});shop();overview()}});
+$('v-shop').addEventListener('submit',e=>{if(e.target.id!=='exform')return;e.preventDefault();const w=WEEKS[cur].w,v=$('exin').value.trim();if(!v)return;const ex=getEx(w);ex.push({t:v.slice(0,60),d:0});setEx(w,ex);shop();overview();$('exin').focus()});
+// training
+const vt=$('v-train');
+vt.addEventListener('toggle',e=>{const d=e.target.closest('details');if(!d)return;if(d.open)openSet.add(d.dataset.dk);else openSet.delete(d.dataset.dk)},true);
+vt.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(!k||t.type==='checkbox'||t.type==='file')return;const r=rec(k);if(t.dataset.p!=null)r.res[t.dataset.p]=t.value;else if(t.dataset.f)r[t.dataset.f]=t.value;saveLog(k);if(t.dataset.f==='alt')track()});
+vt.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.f==='done'){const r=rec(t.dataset.k);r.done=t.checked;saveLog(t.dataset.k);track();return}
+ if(t.dataset.up){const k=t.dataset.up,st=$('st-'+k),files=[...t.files];t.value='';if(!AS||!files.length)return;
+  for(const f of files){st.textContent='Uploading '+f.name+'…';try{const a=await AS.upload(f);const r=rec(k);(r.photos=r.photos||[]).push({id:a.id});$('th-'+k).innerHTML=thumbs(k);saveLog(k)}catch(err){st.textContent='Upload failed: '+((err&&err.message)||'try again')}}}});
+vt.addEventListener('click',e=>{const mb=e.target.closest('[data-mode]');if(mb){const k=mb.dataset.k,r=rec(k);r.mode=mb.dataset.mode==='plan'?'':mb.dataset.mode;openSet.add(k);saveLog(k);train();track();return}const f=e.target.closest('[data-feel]');if(!f)return;const k=f.dataset.k,r=rec(k);r.feel=r.feel===f.dataset.feel?'':f.dataset.feel;$('fe-'+k).innerHTML=feelBtns(k);saveLog(k)});
+vt.addEventListener('click',async e=>{const b=e.target.closest('[data-rmph]');if(!b)return;e.preventDefault();const k=b.dataset.k,r=rec(k),p=r.photos.splice(+b.dataset.rmph,1)[0];$('th-'+k).innerHTML=thumbs(k);saveLog(k);if(AS&&p)try{await AS.delete(p.id)}catch(err){}});
+$('v-track').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const [wi,i]=b.dataset.go.split('|').map(Number);cur=wi;store.set('mp-week',cur);openSet.clear();openSet.add(logKey(i));tab='train';store.set('mp-tab',tab);render();const el=document.querySelector(`#v-train [data-dk="${logKey(i)}"]`);if(el)try{el.scrollIntoView({block:'start'})}catch(err){}});
+// settings
+$('v-me').addEventListener('input',e=>{const t=e.target;if(t.dataset.goal){const [d,n]=t.dataset.goal.split('|');const r=(SET.races||[]).find(x=>x.d===d&&(x.n||'')===n);if(r){r.g=t.value.trim().slice(0,8);saveSet();track();overview()}return}
+ if(t.id==='s-name'){SET.name=t.value.slice(0,30);applyTheme();saveSet();track()}
+ else if(['s-a','s-kd','s-sp','s-lb'].includes(t.id)){const v=Math.max(0,+t.value||0);SET[t.id.slice(2)]=v;saveSet();refreshPlan()}});
+$('v-me').addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(b){SET.pal=b.dataset.pal;applyTheme();saveSet();document.querySelector('#v-me .pals').innerHTML=palBtns();return}
+ const rr=e.target.closest('[data-rmrace]');if(rr){const [d,n]=rr.dataset.rmrace.split('|');SET.races=(SET.races||[]).filter(x=>!(x.d===d&&(x.n||'')===n));saveSet();render();settings();tab='me';show();return}
+ const r=e.target.closest('[data-rmhol]');if(r){SET.hol.splice(+r.dataset.rmhol,1);saveSet();render();settings()}});
+$('v-me').addEventListener('submit',e=>{if(e.target.id==='startform'){e.preventDefault();const f=e.target.elements;if(!f.d.value){$('setst').textContent='Pick a date first.';return}SET.start=mon(addD(mon(f.d.value),-7*(+f.w.value)));saveSet();restart();settings();tab='me';show();$('setst').textContent='Plan dates updated 📅 Week 1 now starts '+nice(START)+'.';return}
+ if(e.target.id==='raceform'){e.preventDefault();const f=e.target.elements;if(!f.d.value){$('setst').textContent='Pick a race date first.';f.d.focus();return}(SET.races=SET.races||[]).push({d:f.d.value,n:f.n.value.trim().slice(0,50)||'HYROX',v:f.v.value.trim().slice(0,40),g:f.g.value.trim().slice(0,8)});saveSet();render();settings();tab='me';show();$('setst').textContent='Race added 🏁 Check the countdown on How am I tracking.';return}
+ if(e.target.id!=='holform')return;e.preventDefault();const f=e.target.elements;let a=f.f.value,b=f.t.value;if(!a||!b)return;if(b<a)[a,b]=[b,a];(SET.hol=SET.hol||[]).push({f:a,t:b,l:f.l.value.trim().slice(0,40)});SET.hol.sort((x,y)=>x.f.localeCompare(y.f));saveSet();render();settings();tab='me';show()});
+
+$('v-week').addEventListener('click',e=>{const t=e.target;
+ if(t.closest('[data-q]')){nextQ();return}
+ const ov=t.closest('[data-ov]');if(ov){const n=+ov.dataset.ov;ovDs=n===0?today:addD(ovDs,n);if(ovDs<START)ovDs=START;if(ovDs>END)ovDs=END;const [wi]=posOf(ovDs);if(wi!==cur){cur=wi;store.set('mp-week',cur);render()}else overview();return}
+ const gl=t.closest('[data-golog]');if(gl){const [wi,i]=gl.dataset.golog.split('|').map(Number);cur=wi;store.set('mp-week',cur);openSet.clear();openSet.add(logKey(i));tab='train';store.set('mp-tab',tab);render();return}
+ const gt=t.closest('[data-gotab]');if(gt){tab=gt.dataset.gotab;store.set('mp-tab',tab);show();window.scrollTo&&window.scrollTo(0,0);return}
+ const rd=t.closest('[data-remdel]');if(rd){SET.rem.splice(+rd.dataset.remdel,1);saveSet();overview()}});
+$('v-week').addEventListener('change',e=>{const t=e.target;const w=WEEKS[posOf(ovDs)[0]].w;
+ if(t.dataset.ovx!=null){const ex=getEx(w);if(ex[t.dataset.ovx]){ex[t.dataset.ovx].d=t.checked?1:0;setEx(w,ex);if(WEEKS[cur].w===w)shop()}return}
+ if(t.dataset.rem!=null){const x=SET.rem[+t.dataset.rem];if(x){x.x=t.checked?1:0;saveSet();overview()}}});
+$('v-week').addEventListener('submit',e=>{e.preventDefault();const w=WEEKS[posOf(ovDs)[0]].w;
+ if(e.target.id==='ovex'){const v=$('ovexin').value.trim();if(!v)return;const ex=getEx(w);ex.push({t:v.slice(0,60),d:0});setEx(w,ex);overview();if(WEEKS[cur].w===w)shop();$('ovexin').focus();return}
+ if(e.target.id==='remf'){const v=$('remin').value.trim();if(!v)return;(SET.rem=SET.rem||[]).push({t:v.slice(0,120),d:$('remd').value||'',x:0});saveSet();overview();$('remin').focus()}});
+function nextQ(){qi=(qi+1)%QUOTES.length;const el=$('qtext');if(!el)return;el.classList.add('fade');setTimeout(()=>{el.textContent=QUOTES[qi];el.classList.remove('fade')},250)}
+setInterval(()=>{if(tab==='week'&&!document.hidden&&!$('v-week').contains(document.activeElement))nextQ()},20000);
+/* ---------- start ---------- */
+render();
+try{const act=document.querySelector('#weeks [aria-pressed=true]');act&&act.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}
+(async()=>{let prefill='';if(LITE)SHARED=(window.__SHARED||[]).filter(r=>r&&r.id&&Array.isArray(r.i));if(GH){try{const mr=JSON.parse(localStorage.getItem('mp-myrec')||'[]');if(Array.isArray(mr))mr.forEach(r=>{if(r&&r.id&&Array.isArray(r.i)&&!SHARED.some(x=>x.id===r.id))SHARED.push(r)})}catch(e){}}
+ if(!LITE&&typeof claude!=='undefined'&&claude.use){try{
+  const [db,user,assets]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets')]);USER=user;AS=assets||null;
+  if(user){OWNER=!!(await user.isOwner());try{const me=await user.me();prefill=(me&&me.name||'').split(' ')[0]}catch(e){}}
+  if(db&&user){UID=await user.id();DB=db;
+   {const prev=store.get('mp-uid');if(prev!==UID){SET=Object.assign({},DEFSET);for(const k of Object.keys(PLANS))delete PLANS[k];for(const k of Object.keys(LOGS))delete LOGS[k];store.set('mp-set',SET);store.set('mp-plans',{});store.set('mp-logs',{});store.set('mp-uid',UID)}}
+   const sp=OWNER?'ownerdata/settings':'data/users/'+UID+'/settings';
+   const [ss,col]=await Promise.all([db.doc(sp).get(),db.collection('data/users/'+UID).get()]);
+   if(ss.exists){const sd=Object.assign({},ss.data());delete sd.k;SET=Object.assign({},DEFSET,sd)}
+   for(const s of col.docs){const d=s.data();if(!d||typeof d.k!=='string')continue;
+    if(d.k.startsWith('plan-w')){const w=d.k.slice(6);if(!PLANS['w'+w]||!Object.keys(PLANS['w'+w]).length){const c=Object.assign({},d);delete c.k;PLANS['w'+w]=c}}
+    else if(d.k[0]==='w'){const loc=LOGS[d.k];if(!loc||!hasLog(loc))LOGS[d.k]=JSON.parse(JSON.stringify(d))}}
+   store.set('mp-set',SET);store.set('mp-plans',PLANS);store.set('mp-logs',LOGS);applyStart();cur=0;WEEKS.forEach((w,i)=>{if(today>=w.start)cur=i});{const sw3=store.get('mp-week');if(sw3!=null&&WEEKS[sw3])cur=sw3}ovDs=today<START?START:today>END?END:today;
+   db.collection('recipes').onSnapshot(snap=>{SHARED=snap.docs.map(s=>s.data()).filter(r=>r&&r.id&&Array.isArray(r.i)&&Array.isArray(r.m)).map(r=>Object.assign({},r,{s:+r.s||4}));if(!$('v-recipes').contains(document.activeElement))rlist();if(!$('v-plan').contains(document.activeElement))refreshPlan()},()=>{});
+   db.collection('recipephotos').onSnapshot(snap=>{const P={};snap.docs.map(x=>x.data()).filter(x=>x&&x.rid&&x.aid&&x.id).sort((a,b)=>(a.at||0)-(b.at||0)).forEach(x=>(P[x.rid]=P[x.rid]||[]).push(x));PHOTOS=P;if(!$('v-recipes').contains(document.activeElement))rlist();if(!$('v-plan').contains(document.activeElement))mealplan()},()=>{});
+   db.doc(sp).onSnapshot(sn=>{if(!sn.exists||(sn.metadata&&sn.metadata.hasPendingWrites))return;const sd=Object.assign({},sn.data());delete sd.k;if(JSON.stringify(Object.assign({},DEFSET,sd))===JSON.stringify(SET))return;const oldS=SET.start;SET=Object.assign({},DEFSET,sd);store.set('mp-set',SET);applyTheme();if(SET.start!==oldS){restart();return}overview();track();if(!$('v-me').contains(document.activeElement))settings()},()=>{});
+   READY=true}
+ }catch(e){}}
+ render();if(!SET.onb)onboard(prefill)})();
+}
+
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
